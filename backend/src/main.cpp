@@ -1,4 +1,4 @@
-#include "graph/Graph.hpp"
+#include "domain/graph/Graph.hpp"
 
 int main() {
   sp::Graph graph(3);
