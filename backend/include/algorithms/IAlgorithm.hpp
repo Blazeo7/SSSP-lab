@@ -1,7 +1,21 @@
 #pragma once
 
+#include <vector>
+
 namespace sp {
 
-// Placeholder base interface for shortest path algorithms.
+class IAlgorithm {
+ public:
+  virtual ~IAlgorithm() = default;
 
-} // namespace sp
+  virtual void step() = 0;
+  virtual void run() = 0;
+  virtual void runFast() = 0;
+
+  virtual bool finished() const = 0;
+
+  virtual const std::vector<double>& distances() const = 0;
+  virtual const std::vector<int>& predecessors() const = 0;
+};
+
+}  // namespace sp

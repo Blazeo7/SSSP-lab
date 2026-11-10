@@ -1,7 +1,58 @@
+
+#pragma once
+
+#include <memory>
+#include <stdexcept>
+
+#include "algorithms/AlgorithmConfig.hpp"
 #include "algorithms/IAlgorithm.hpp"
+#include "algorithms/dijkstra/Dijkstra.hpp"
+#include "priority_queue/BoostBinaryHeap.hpp"
+#include "priority_queue/BoostFibonacciHeap.hpp"
 
 namespace sp {
 
-// Placeholder factory for algorithm selection.
+class AlgorithmFactory {
+ public:
+  static std::unique_ptr<IAlgorithm> create(const AlgorithmConfig& config) {
+    Graph graph = buildGraph(config.graph);
 
-} // namespace sp
+    switch (config.algorithm) {
+      case AlgorithmType::Dijkstra:
+        return createDijkstra(config, std::move(graph));
+
+      default:
+        throw std::invalid_argument("Unsupported algorithm");
+    }
+  }
+
+ private:
+  static Graph buildGraph(const GraphConfig& config) {
+    Graph graph(config.vertex_count, config.directed);
+
+    for (const auto& edge : config.edges) {
+      graph.add_edge(edge.from, edge.to, edge.weight);
+    }
+
+    return graph;
+  }
+
+  static std::unique_ptr<IAlgorithm> createDijkstra(const AlgorithmConfig& config, Graph graph) {
+    switch (config.queue) {
+      case PriorityQueueType::BinaryHeap:
+        return std::unique_ptr<IAlgorithm>(
+            new Dijkstra<BoostBinaryHeap<QueueEntry, QueueEntryCompare>, NullCommandSink>(
+                std::move(graph), config.source));
+
+      case PriorityQueueType::FibonacciHeap:
+        return std::unique_ptr<IAlgorithm>(
+            new Dijkstra<BoostFibonacciHeap<QueueEntry, QueueEntryCompare>, NullCommandSink>(
+                std::move(graph), config.source));
+
+      default:
+        throw std::invalid_argument("Unsupported priority queue");
+    }
+  }
+};
+
+}  // namespace sp
