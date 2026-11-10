@@ -8,7 +8,7 @@ class IAlgorithm {
  public:
   virtual ~IAlgorithm() = default;
 
-  virtual void step() = 0;
+  virtual bool step() = 0;
   virtual void run() = 0;
   virtual void runFast() = 0;
 
