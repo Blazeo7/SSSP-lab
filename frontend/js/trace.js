@@ -93,43 +93,54 @@ export class Tracer {
   }
 }
 
-/** Plain-language description of a step, given the state right after it was applied. */
+/**
+ * Terse description of a step, given the state right after it was applied.
+ * Returns { tag, kind, text }: a short action tag, its colour class, and one line of detail.
+ */
 export function describe(step, state) {
   const f = formatNumber;
   const v = step.vertex;
   const o = step.otherVertex;
   switch (step.action) {
     case 'source_initialized':
-      return `Start at vertex ${v}: set d(${v}) = 0 and insert it into the priority queue.`;
+      return { tag: 'Init', kind: 'source', text: `d(${v}) = 0, push ${v}` };
     case 'vertex_extracted':
-      return `Extract-min returns vertex ${v} with d = ${f(step.newDistance)}. This distance is now final.`;
+      return { tag: 'Extract', kind: 'current', text: `pop ${v} with d = ${f(step.newDistance)}, now final` };
     case 'edge_examined':
-      return `Examine edge ${v} → ${o} with weight ${f(step.edgeWeight)}.`;
+      return { tag: 'Examine', kind: 'current', text: `edge ${v} → ${o}, w = ${f(step.edgeWeight)}` };
     case 'edge_relaxed': {
-      const sum = `${f(state.dist[v])} +${f(step.edgeWeight)} = ${f(step.newDistance)}`;
-      const action =
-        step.oldDistance === null
-          ? `insert ${o} into the queue`
-          : `decrease the key of ${o}`;
-      return `Relax ${v} → ${o}: ${sum} < ${f(step.oldDistance)}. Set d(${o}) = ${f(step.newDistance)}, predecessor ${v}, and ${action}.`;
+      const op = step.oldDistance === null ? `push ${o}` : `decrease-key ${o}`;
+      return {
+        tag: 'Relax',
+        kind: 'relax',
+        text: `d(${o}): ${f(step.oldDistance)} → ${f(step.newDistance)} (${f(state.dist[v])} + ${f(step.edgeWeight)}), ${op}`,
+      };
     }
     case 'edge_not_relaxed': {
       if (state.extracted[o]) {
-        return `Vertex ${o} is already settled, so edge ${v} → ${o} can't improve it.`;
+        return { tag: 'Skip', kind: 'muted', text: `${o} already settled` };
       }
       const candidate = (state.dist[v] ?? 0) + step.edgeWeight;
-      return `No improvement: ${f(state.dist[v])} + ${f(step.edgeWeight)} = ${f(candidate)} ≥ ${f(step.oldDistance)}. d(${o}) stays.`;
+      return {
+        tag: 'Skip',
+        kind: 'muted',
+        text: `${f(state.dist[v])} + ${f(step.edgeWeight)} = ${f(candidate)} ≥ d(${o}) = ${f(step.oldDistance)}`,
+      };
     }
     case 'vertex_settled':
-      return `All outgoing edges of ${v} are examined. Vertex ${v} is done.`;
+      return { tag: 'Settle', kind: 'settled', text: `all edges of ${v} done` };
     case 'algorithm_finished': {
       const reached = state.dist.filter((d) => d !== null).length;
       const unreachable = state.dist.length - reached;
-      return unreachable === 0
-        ? `The queue is empty. Finished: all ${reached} vertices are reachable.`
-        : `The queue is empty. Finished: ${reached} vertices reached, ${unreachable} unreachable.`;
+      return {
+        tag: 'Done',
+        kind: 'settled',
+        text: unreachable === 0
+          ? `queue empty, all ${reached} reached`
+          : `queue empty, ${reached} reached, ${unreachable} unreachable`,
+      };
     }
     default:
-      return step.action;
+      return { tag: step.action, kind: 'muted', text: '' };
   }
 }

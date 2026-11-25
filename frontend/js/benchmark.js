@@ -3,10 +3,18 @@
 // progress is visible and a run can be stopped between points.
 
 import { api } from './api.js';
+import { icon } from './icons.js';
 import { renderLineChart } from './line-chart.js';
+import { PLANNED_ALGORITHMS, PLANNED_QUEUES, describeAlgorithm, describeQueue, renderTiles } from './visualizer.js';
 
-// Categorical palette in fixed order; a variant's colour follows its catalog position.
-const SERIES_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
+// Categorical palette (CSS variables, stepped per theme); a variant's colour follows its
+// catalog position, never its rank.
+const SERIES_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `var(--series-${i})`);
+const FAMILY_META = {
+  random: { icon: 'random', name: 'Random' },
+  grid: { icon: 'grid', name: 'Grid' },
+  complete: { icon: 'complete', name: 'Complete' },
+};
 
 const LIMITS = { maxVertices: 5_000_000, maxEdges: 30_000_000, maxPoints: 20, maxRepetitions: 50 };
 
@@ -104,6 +112,9 @@ export class Benchmark {
     this.root = root;
     this.$ = (selector) => root.querySelector(selector);
     this.variants = [];
+    this.selectedVariants = new Set();
+    this.benchType = 'random';
+    this.generators = [{ id: 'random' }, { id: 'grid' }, { id: 'complete' }];
     this.results = null;
     this.controller = null;
 
@@ -120,8 +131,8 @@ export class Benchmark {
       this.updatePlan();
     });
 
-    for (const id of ['#chart-stat', '#chart-measure', '#chart-xlog', '#chart-ylog']) {
-      this.$(id).addEventListener('change', () => this.renderResults());
+    for (const input of this.root.querySelectorAll('input[name="chart-stat"], input[name="chart-measure"], #chart-xlog, #chart-ylog')) {
+      input.addEventListener('change', () => this.renderResults());
     }
     this.$('#export-csv').addEventListener('click', () => this.exportCsv());
     this.$('#export-json').addEventListener('click', () => this.exportJson());
@@ -130,44 +141,90 @@ export class Benchmark {
       if (!this.root.hidden) this.renderChart();
     }).observe(this.$('#chart'));
 
+    this.renderFamilyTiles();
     this.updatePlan();
   }
 
   setCatalog(catalog, generators) {
-    const queueNames = Object.fromEntries(catalog.queues.map((q) => [q.id, q.name]));
-    this.variants = catalog.algorithms.flatMap((algorithm) =>
-      algorithm.queues.map((queue) => {
-        const queueName = queueNames[queue] ?? queue;
-        const shortQueue = queueName.replace(/\s*\(.*\)\s*$/, '');
+    const multipleAlgorithms = catalog.algorithms.length > 1;
+    this.variants = catalog.algorithms.flatMap((algorithm) => {
+      const algo = describeAlgorithm(algorithm);
+      return algorithm.queues.map((queue) => {
+        const q = describeQueue(queue, catalog);
+        const heap = `${q.name} (${q.sub})`;
         return {
           key: `${algorithm.id}/${queue}`,
           algorithm: algorithm.id,
           queue,
-          label: `${algorithm.name}, ${queueName}`,
-          shortLabel: catalog.algorithms.length > 1 ? `${algorithm.name}, ${shortQueue}` : shortQueue,
+          icon: q.icon,
+          name: q.name,
+          sub: multipleAlgorithms ? `${algo.name}, ${q.sub}` : q.sub,
+          label: multipleAlgorithms ? `${algo.name}, ${heap}` : heap,
+          shortLabel: multipleAlgorithms ? `${algo.name}, ${q.name}` : q.name,
         };
-      }),
-    );
+      });
+    });
     this.variants.forEach((variant, i) => {
       variant.color = SERIES_COLORS[i % SERIES_COLORS.length];
     });
+    this.selectedVariants = new Set(this.variants.map((v) => v.key));
+    this.renderVariantTiles();
 
+    this.generators = generators.generators;
+    this.renderFamilyTiles();
+    this.updatePlan();
+  }
+
+  renderVariantTiles() {
     const box = this.$('#bench-variants');
+    const planned = [
+      ...PLANNED_ALGORITHMS.filter((p) => !this.variants.some((v) => v.algorithm === p.id)),
+      ...PLANNED_QUEUES.filter((p) => !this.variants.some((v) => v.queue === p.id)),
+    ];
     box.replaceChildren(
       ...this.variants.map((variant) => {
-        const label = document.createElement('label');
-        label.className = 'check variant';
-        label.innerHTML =
-          `<input type="checkbox" name="variant" value="${variant.key}" checked>` +
-          `<span class="series-key" style="--series:${variant.color}"></span>` +
-          `<span>${variant.label}</span>`;
-        return label;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'tile variant-tile';
+        button.style.setProperty('--series', variant.color);
+        button.title = variant.label;
+        button.setAttribute('aria-pressed', String(this.selectedVariants.has(variant.key)));
+        button.innerHTML =
+          icon(variant.icon) +
+          `<span class="tile-name">${variant.name}</span><span class="tile-sub">${variant.sub}</span>`;
+        button.addEventListener('click', () => {
+          if (this.selectedVariants.has(variant.key)) this.selectedVariants.delete(variant.key);
+          else this.selectedVariants.add(variant.key);
+          this.renderVariantTiles();
+          this.updatePlan();
+        });
+        return button;
+      }),
+      ...planned.map((item) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'tile variant-tile';
+        button.disabled = true;
+        button.title = `${item.name} (${item.sub}): not implemented yet`;
+        button.innerHTML =
+          icon(item.icon) +
+          `<span class="tile-name">${item.name}</span><span class="tile-sub">${item.sub}</span><span class="tile-soon">soon</span>`;
+        return button;
       }),
     );
+  }
 
-    const type = this.$('#bench-type');
-    type.replaceChildren(...generators.generators.map((g) => new Option(g.name, g.id)));
-    this.updatePlan();
+  renderFamilyTiles() {
+    const items = this.generators.map((g) => ({
+      id: g.id,
+      ...(FAMILY_META[g.id] ?? { icon: 'random', name: g.name ?? g.id }),
+      title: g.description ?? g.name,
+    }));
+    renderTiles(this.$('#bench-types'), items, this.benchType, (id) => {
+      this.benchType = id;
+      this.renderFamilyTiles();
+      this.updatePlan();
+    });
   }
 
   setActive(active) {
@@ -180,7 +237,7 @@ export class Benchmark {
     const $ = this.$;
     const value = (id) => Number($(id).value);
     const sweep = this.root.querySelector('input[name="sweep"]:checked').value;
-    const type = sweep === 'density' ? 'random' : $('#bench-type').value || 'random';
+    const type = sweep === 'density' ? 'random' : this.benchType;
     const directed = $('#bench-directed').checked;
     const connected = $('#bench-connected').checked;
     const errors = [];
@@ -231,8 +288,7 @@ export class Benchmark {
       errors.push(`Repetitions must be 1 to ${LIMITS.maxRepetitions}.`);
     }
 
-    const selected = [...this.root.querySelectorAll('input[name="variant"]:checked')].map((i) => i.value);
-    const variants = this.variants.filter((v) => selected.includes(v.key));
+    const variants = this.variants.filter((v) => this.selectedVariants.has(v.key));
     if (this.variants.length && !variants.length) errors.push('Select at least one variant.');
     if (!this.variants.length) errors.push('Waiting for the backend to list the variants.');
 
@@ -259,7 +315,7 @@ export class Benchmark {
   updatePlan() {
     const sweep = this.root.querySelector('input[name="sweep"]:checked').value;
     for (const node of this.root.querySelectorAll('[data-sweep]')) node.hidden = node.dataset.sweep !== sweep;
-    const type = this.$('#bench-type').value || 'random';
+    const type = this.benchType;
     this.$('#bench-type-field').hidden = sweep === 'density';
     this.$('#size-degree-field').hidden = type !== 'random';
 
@@ -269,12 +325,12 @@ export class Benchmark {
     if (plan.errors.length) {
       summary.textContent = plan.errors[0];
     } else {
-      const xs = plan.points.map((p) => (plan.sweep === 'size' ? compact.format(p.n) : p.degree)).join(', ');
+      const xs = plan.points.map((p) => (plan.sweep === 'size' ? compact.format(p.n) : p.degree)).join(' · ');
       const runs = plan.points.length * plan.variants.length * (plan.repetitions + 1);
-      summary.textContent =
-        `${plan.sweep === 'size' ? 'n' : 'Degree'}: ${xs}. ` +
-        `Largest graph: ${compact.format(plan.largest.n)} vertices, about ${compact.format(plan.largest.m)} edges. ` +
-        `${full.format(runs)} runs including warm-ups.`;
+      summary.innerHTML =
+        `<span class="plan-xs">${plan.sweep === 'size' ? 'n' : 'deg'} = ${xs}</span>` +
+        `<span>max ${compact.format(plan.largest.n)} V / ${compact.format(plan.largest.m)} E</span>` +
+        `<span>${full.format(runs)} runs</span>`;
     }
     this.$('#bench-run').disabled = plan.errors.length > 0 || Boolean(this.controller);
   }
@@ -345,10 +401,14 @@ export class Benchmark {
 
   // ---------------------------------------------------------------- results
 
+  chartOption(name) {
+    return this.root.querySelector(`input[name="${name}"]:checked`).value;
+  }
+
   seriesData() {
     if (!this.results) return [];
-    const stat = this.$('#chart-stat').value;
-    const measure = MEASURES[this.$('#chart-measure').value];
+    const stat = this.chartOption('chart-stat');
+    const measure = MEASURES[this.chartOption('chart-measure')];
     const field = `${stat}Ms`;
     return this.results.plan.variants.map((variant) => {
       const rows = this.results.rows.filter((r) => r.key === variant.key);
@@ -383,9 +443,9 @@ export class Benchmark {
       chart.replaceChildren();
       return;
     }
-    const stat = this.$('#chart-stat').value;
+    const stat = this.chartOption('chart-stat');
     const statName = { median: 'Median', mean: 'Mean', min: 'Minimum' }[stat];
-    const measureKey = this.$('#chart-measure').value;
+    const measureKey = this.chartOption('chart-measure');
     const measure = MEASURES[measureKey];
     const sweep = this.results.plan.sweep;
     const unit = measure.unit;
@@ -438,45 +498,45 @@ export class Benchmark {
     }
     box.hidden = false;
     const series = this.seriesData();
-    const items = [];
+    const sweep = this.results.plan.sweep;
 
-    // Compare variants at the largest x every variant has reached.
+    // Compare variants at the largest x that every variant has reached.
     const shared = [...new Set(this.results.rows.map((r) => r.x))]
       .filter((x) => series.every((s) => s.rows.some((r) => r.x === x)))
       .sort((a, b) => a - b);
     const at = shared[shared.length - 1];
-    if (at !== undefined && series.length > 1) {
-      const rows = series.map((s) => ({ s, row: s.rows.find((r) => r.x === at) }));
-      rows.sort((a, b) => a.row.medianMs - b.row.medianMs);
-      const fastest = rows[0];
-      const where = this.results.plan.sweep === 'size'
-        ? `n = ${full.format(at)}`
-        : `average degree ${at}`;
-      const others = rows.slice(1).map(({ s, row }) =>
-        `${s.shortLabel} ${significant(row.medianMs)} ms (${(row.medianMs / fastest.row.medianMs).toFixed(2)}× slower)`);
-      items.push(
-        `At ${where} (m = ${full.format(fastest.row.edgeCount)}), ${fastest.s.shortLabel} is fastest with a median of ` +
-        `${significant(fastest.row.medianMs)} ms. ${others.join('; ')}.`,
-      );
-
-      // How noisy are those medians? Overlapping min–max ranges make the ranking unreliable.
+    let head = '';
+    let bars = '';
+    const chips = [];
+    if (at !== undefined) {
+      const rows = series.map((s) => ({ s, row: s.rows.find((r) => r.x === at) })).sort((a, b) => a.row.medianMs - b.row.medianMs);
+      const fastest = rows[0].row.medianMs;
+      const slowest = rows[rows.length - 1].row.medianMs;
+      head = `${sweep === 'size' ? `n = ${full.format(at)}` : `deg = ${at}`}, m = ${full.format(rows[0].row.edgeCount)}`;
+      bars = rows
+        .map(({ s, row }, i) =>
+          `<div class="verdict-row" style="--series:${s.color}">` +
+          `<span class="series-key"></span><span class="verdict-name">${s.shortLabel}</span>` +
+          `<span class="verdict-bar"><span style="width:${(row.medianMs / slowest) * 100}%"></span></span>` +
+          `<span class="verdict-ms">${significant(row.medianMs)} ms</span>` +
+          `<span class="verdict-ratio">${i === 0 ? 'fastest' : `×${(row.medianMs / fastest).toFixed(2)}`}</span></div>`)
+        .join('');
       const [a, b] = rows;
       if (b && a.row.maxMs >= b.row.minMs) {
-        items.push(`The min–max ranges of the two fastest variants overlap at this size, so their order may change between runs. Add repetitions before drawing conclusions.`);
+        chips.push('<span class="chip warn" title="The fastest variant\'s slowest run is slower than the runner-up\'s fastest run. Add repetitions.">ranges overlap</span>');
       }
     }
-
     const mismatches = this.results.rows.filter((r) => !r.matchesReference);
-    if (mismatches.length) {
-      const list = mismatches.map((r) => `${r.queue} at x = ${r.x}`).join(', ');
-      items.push(`Distances differ from the reference variant: ${list}. Treat those timings as invalid.`);
-    } else {
-      items.push('Every variant produced the same distances as the reference variant.');
-    }
+    chips.push(mismatches.length
+      ? `<span class="chip bad" title="${mismatches.map((r) => `${r.queue} @ ${r.x}`).join(', ')}">${mismatches.length} distance mismatch${mismatches.length > 1 ? 'es' : ''}</span>`
+      : '<span class="chip ok" title="Every variant returned the same distances as the reference variant">distances match</span>');
 
-    box.innerHTML = `<h2>What the numbers say</h2><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
+    box.innerHTML =
+      `<div class="verdict-head"><h2>Median at the largest common point</h2><span class="verdict-at">${head}</span>${chips.join('')}</div>` +
+      `<div class="verdict">${bars}</div>`;
   }
 
+  /** One <tbody> per graph (sweep point): a header row with the graph's size, then one row per variant. */
   renderTable() {
     const table = this.$('#bench-table');
     if (!this.results?.rows.length) {
@@ -484,28 +544,49 @@ export class Benchmark {
       return;
     }
     const byKey = Object.fromEntries(this.results.plan.variants.map((v) => [v.key, v]));
-    const rows = [...this.results.rows].sort((a, b) => a.x - b.x || a.key.localeCompare(b.key));
+    const order = Object.fromEntries(this.results.plan.variants.map((v, i) => [v.key, i]));
+    const groups = new Map();
+    for (const r of this.results.rows) {
+      if (!groups.has(r.x)) groups.set(r.x, []);
+      groups.get(r.x).push(r);
+    }
     const ms = (v) => significant(v);
+    const density = this.results.plan.sweep === 'density';
+
+    const bodies = [...groups.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([, rows]) => {
+        rows.sort((a, b) => order[a.key] - order[b.key]);
+        const fastest = Math.min(...rows.map((r) => r.medianMs));
+        const first = rows[0];
+        const graph =
+          `<b>n</b> ${full.format(first.vertexCount)}<b>m</b> ${full.format(first.edgeCount)}` +
+          `<b>deg</b> ${significant(first.edgeCount / Math.max(1, first.vertexCount))}`;
+        const head = `<tr class="group-head"><th scope="rowgroup" colspan="8">${graph}</th></tr>`;
+        const body = rows
+          .map((r) => {
+            const v = byKey[r.key];
+            const isFastest = r.medianMs === fastest && rows.length > 1;
+            const ratio = rows.length > 1 ? (isFastest ? 'fastest' : `×${(r.medianMs / fastest).toFixed(2)}`) : '';
+            return (
+              `<tr${isFastest ? ' class="is-fastest"' : ''}><th scope="row"><span class="series-key" style="--series:${v?.color}"></span>${v?.shortLabel ?? r.key}</th>` +
+              `<td class="num median">${ms(r.medianMs)}</td><td class="num ratio">${ratio}</td>` +
+              `<td class="num">${ms(r.meanMs)}</td><td class="num">${ms(r.minMs)}</td><td class="num">${ms(r.maxMs)}</td>` +
+              `<td class="num">${ms(r.stddevMs)}</td>` +
+              `<td class="${r.matchesReference ? 'ok' : 'bad'}">${r.matchesReference ? 'match' : 'mismatch'}</td></tr>`
+            );
+          })
+          .join('');
+        return `<tbody>${head}${body}</tbody>`;
+      })
+      .join('');
+
     table.innerHTML =
-      `<thead><tr><th scope="col">Variant</th>${this.results.plan.sweep === 'density' ? '<th scope="col" class="num">Degree</th>' : ''}` +
-      '<th scope="col" class="num">n</th><th scope="col" class="num">m</th>' +
-      '<th scope="col" class="num">Median (ms)</th><th scope="col" class="num">Mean (ms)</th>' +
-      '<th scope="col" class="num">Min (ms)</th><th scope="col" class="num">Max (ms)</th>' +
-      '<th scope="col" class="num">Std. dev. (ms)</th><th scope="col">Distances</th></tr></thead><tbody>' +
-      rows
-        .map((r) => {
-          const v = byKey[r.key];
-          return (
-            `<tr><th scope="row"><span class="series-key" style="--series:${v?.color}"></span>${v?.shortLabel ?? r.key}</th>` +
-            (this.results.plan.sweep === 'density' ? `<td class="num">${r.degree}</td>` : '') +
-            `<td class="num">${full.format(r.vertexCount)}</td><td class="num">${full.format(r.edgeCount)}</td>` +
-            `<td class="num">${ms(r.medianMs)}</td><td class="num">${ms(r.meanMs)}</td>` +
-            `<td class="num">${ms(r.minMs)}</td><td class="num">${ms(r.maxMs)}</td><td class="num">${ms(r.stddevMs)}</td>` +
-            `<td class="${r.matchesReference ? 'ok' : 'bad'}">${r.matchesReference ? 'Match' : 'Mismatch'}</td></tr>`
-          );
-        })
-        .join('') +
-      '</tbody>';
+      `<caption class="sr-only">Timings grouped by ${density ? 'average degree' : 'graph size'}</caption>` +
+      '<thead><tr><th scope="col">Variant</th><th scope="col" class="num">Median ms</th><th scope="col" class="num">vs fastest</th>' +
+      '<th scope="col" class="num">Mean</th><th scope="col" class="num">Min</th><th scope="col" class="num">Max</th>' +
+      '<th scope="col" class="num">Std dev</th><th scope="col">Distances</th></tr></thead>' +
+      bodies;
   }
 
   exportCsv() {

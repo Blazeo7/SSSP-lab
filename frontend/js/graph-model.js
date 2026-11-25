@@ -2,6 +2,7 @@
 // Fires a `change` event whose detail.kind is
 //   'structure' – vertices, edges, weights or direction changed (the trace is stale), or
 //   'position'  – only vertex positions changed (redraw only).
+// detail.fit is true when the whole graph was replaced and the view should zoom to fit it.
 
 export class GraphModel extends EventTarget {
   constructor() {
@@ -15,21 +16,21 @@ export class GraphModel extends EventTarget {
     return this.vertices.length;
   }
 
-  emit(kind) {
-    this.dispatchEvent(new CustomEvent('change', { detail: { kind } }));
+  emit(kind, fit = false) {
+    this.dispatchEvent(new CustomEvent('change', { detail: { kind, fit } }));
   }
 
   load({ directed, edges }, positions) {
     this.vertices = positions.map(({ x, y }) => ({ x, y }));
     this.edges = edges.map(({ from, to, weight }) => ({ from, to, weight }));
     this.directed = directed;
-    this.emit('structure');
+    this.emit('structure', true);
   }
 
   clear() {
     this.vertices = [];
     this.edges = [];
-    this.emit('structure');
+    this.emit('structure', true);
   }
 
   setPositions(positions) {
@@ -37,7 +38,7 @@ export class GraphModel extends EventTarget {
       this.vertices[i].x = p.x;
       this.vertices[i].y = p.y;
     });
-    this.emit('position');
+    this.emit('position', true);
   }
 
   addVertex(x, y) {

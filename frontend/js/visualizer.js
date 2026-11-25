@@ -3,14 +3,34 @@
 import { api } from './api.js';
 import { GraphCanvas } from './graph-canvas.js';
 import { GraphModel } from './graph-model.js';
-import { forceLayout, layoutFor } from './layout.js';
+import { icon } from './icons.js';
+import { layoutFor } from './layout.js';
 import { Tracer, describe, formatNumber } from './trace.js';
 
 const MAX_VERTICES = 150;
 const RESIMULATE_DELAY_MS = 120;
 
-// A small directed example with a few relaxations and one decrease-key per vertex,
-// laid out so that no edges cross.
+// Display metadata for known catalog ids. Anything else falls back to the catalog name.
+export const ALGORITHM_META = {
+  dijkstra: { icon: 'dijkstra', name: 'Dijkstra', sub: 'O(m + n log n)' },
+};
+export const QUEUE_META = {
+  binary_heap: { icon: 'heap', name: 'Binary', sub: 'Boost' },
+  fibonacci_heap: { icon: 'fibonacci', name: 'Fibonacci', sub: 'Boost' },
+};
+// Planned but not yet in the backend; shown disabled until the catalog lists them.
+export const PLANNED_ALGORITHMS = [
+  { id: 'duan', icon: 'bolt', name: 'Duan et al.', sub: 'O(m log<sup>2/3</sup> n)', soon: true },
+];
+export const PLANNED_QUEUES = [
+  { id: 'custom_binary_heap', icon: 'cpu', name: 'Binary', sub: 'Custom', soon: true },
+];
+const GENERATOR_META = {
+  random: { icon: 'random', name: 'Random' },
+  grid: { icon: 'grid', name: 'Grid' },
+  complete: { icon: 'complete', name: 'Complete' },
+};
+
 const EXAMPLE = {
   directed: true,
   positions: [
@@ -35,13 +55,49 @@ const EXAMPLE = {
 };
 
 const TOOL_HINTS = {
-  move: 'Drag a vertex to move it. Double-click a vertex to start from it, or a weight to change it.',
+  move: 'Click a vertex or edge for actions. Drag to move, scroll to zoom.',
   vertex: 'Click empty space to add a vertex.',
-  edge: 'Drag from one vertex to another to connect them. Release on empty space to create a new vertex there.',
-  delete: 'Click a vertex or an edge to delete it.',
+  edge: 'Drag or click from one vertex to another. Right-click cancels.',
+  delete: 'Click a vertex or edge to delete it.',
 };
-
 const TOOL_KEYS = { v: 'move', a: 'vertex', e: 'edge', d: 'delete' };
+
+/** Renders a radio group of icon tiles. items: [{ id, icon, name, sub?, soon?, title? }] */
+export function renderTiles(container, items, selected, onSelect) {
+  container.replaceChildren(
+    ...items.map((item) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tile';
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', String(item.id === selected));
+      button.dataset.value = item.id;
+      button.title = item.soon ? `${item.name}: not implemented yet` : item.title ?? item.name;
+      button.disabled = Boolean(item.soon);
+      button.innerHTML =
+        icon(item.icon) +
+        `<span class="tile-name">${item.name}</span>` +
+        (item.sub ? `<span class="tile-sub">${item.sub}</span>` : '') +
+        (item.soon ? '<span class="tile-soon">soon</span>' : '');
+      button.addEventListener('click', () => onSelect(item.id));
+      return button;
+    }),
+  );
+}
+
+export function describeAlgorithm(entry) {
+  return { id: entry.id, ...(ALGORITHM_META[entry.id] ?? { icon: 'dijkstra', name: entry.name }), title: entry.name };
+}
+
+export function describeQueue(id, catalog) {
+  const name = catalog.queues.find((q) => q.id === id)?.name ?? id;
+  const meta = QUEUE_META[id] ?? {
+    icon: 'cpu',
+    name: name.replace(/\s*\(.*\)\s*$/, ''),
+    sub: name.match(/\((.*)\)/)?.[1] ?? '',
+  };
+  return { id, ...meta, title: name };
+}
 
 export class Visualizer {
   constructor(root) {
@@ -50,6 +106,10 @@ export class Visualizer {
 
     this.model = new GraphModel();
     this.source = 0;
+    this.algorithm = null;
+    this.queue = null;
+    this.genType = 'random';
+    this.speed = 2;
     this.simulation = null;
     this.tracer = null;
     this.stale = false;
@@ -60,22 +120,22 @@ export class Visualizer {
     this.hoverVertex = null;
     this.active = true;
 
-    this.canvas = new GraphCanvas(this.$('.canvas-wrap'), this.model, {
+    this.canvas = new GraphCanvas(this.$('.canvas-card'), this.model, {
       onSetSource: (v) => this.setSource(v),
       onHover: (v) => {
         this.hoverVertex = v;
         this.updatePath();
       },
-      onEdited: () => {},
-      onWeightError: (message) => this.showMessage(message, true),
+      requestTool: (tool) => this.setTool(tool),
+      onMessage: (text) => this.showMessage(text, true),
     });
 
     this.model.addEventListener('change', (event) => {
-      if (event.detail.kind !== 'structure') return;
-      this.onStructureChange();
+      if (event.detail.kind === 'structure') this.onStructureChange();
     });
 
     this.bindControls();
+    this.renderGeneratorTiles([{ id: 'random' }, { id: 'grid' }, { id: 'complete' }]);
     this.setTool('move');
     this.loadExample();
   }
@@ -85,15 +145,6 @@ export class Visualizer {
   bindControls() {
     const $ = this.$;
 
-    $('#vis-algorithm').addEventListener('change', () => {
-      this.fillQueues();
-      this.resetStep = true;
-      this.simulate();
-    });
-    $('#vis-queue').addEventListener('change', () => this.simulate());
-    $('#vis-source').addEventListener('change', (e) => this.setSource(Number(e.target.value)));
-
-    $('#gen-type').addEventListener('change', () => this.syncGeneratorFields());
     $('#gen-reseed').addEventListener('click', () => {
       $('#gen-seed').value = Math.floor(Math.random() * 100000);
     });
@@ -106,13 +157,17 @@ export class Visualizer {
     for (const button of this.root.querySelectorAll('[data-tool]')) {
       button.addEventListener('click', () => this.setTool(button.dataset.tool));
     }
-    $('#graph-directed').addEventListener('change', (e) => this.model.setDirected(e.target.checked));
-    $('#graph-relayout').addEventListener('click', () => {
-      this.model.setPositions(forceLayout(this.model.n, this.model.edges, Date.now() % 1000));
-    });
+    $('#graph-directed').addEventListener('click', () => this.model.setDirected(!this.model.directed));
+    $('#graph-relayout').addEventListener('click', () => this.canvas.autoLayout(true));
+    $('#graph-fit').addEventListener('click', () => this.canvas.fit());
     $('#graph-clear').addEventListener('click', () => {
       this.pause();
       this.model.clear();
+    });
+    $('#hud-toggle').addEventListener('click', () => {
+      const card = this.$('.canvas-card');
+      const open = card.classList.toggle('hud-open');
+      $('#hud-toggle').setAttribute('aria-pressed', String(open));
     });
 
     $('#play-first').addEventListener('click', () => this.seek(0));
@@ -124,6 +179,14 @@ export class Visualizer {
       this.pause();
       this.seek(Number(e.target.value));
     });
+    for (const button of this.root.querySelectorAll('[data-speed]')) {
+      button.addEventListener('click', () => {
+        this.speed = Number(button.dataset.speed);
+        for (const b of this.root.querySelectorAll('[data-speed]')) {
+          b.setAttribute('aria-pressed', String(b === button));
+        }
+      });
+    }
 
     $('#dist-body').addEventListener('pointerover', (e) => {
       const row = e.target.closest('tr[data-v]');
@@ -134,48 +197,72 @@ export class Visualizer {
       this.hoverVertex = null;
       this.updatePath();
     });
+    $('#dist-body').addEventListener('dblclick', (e) => {
+      const row = e.target.closest('tr[data-v]');
+      if (row) this.setSource(Number(row.dataset.v));
+    });
 
     document.addEventListener('keydown', (e) => this.onKey(e));
   }
 
   setCatalog(catalog, generators) {
     this.catalog = catalog;
-    const algorithm = this.$('#vis-algorithm');
-    algorithm.replaceChildren(
-      ...catalog.algorithms.map((a) => new Option(a.name, a.id)),
-    );
-    this.fillQueues();
-
-    const type = this.$('#gen-type');
-    const previous = type.value;
-    type.replaceChildren(...generators.generators.map((g) => new Option(g.name, g.id)));
-    if (previous && [...type.options].some((o) => o.value === previous)) type.value = previous;
-    this.generatorInfo = Object.fromEntries(generators.generators.map((g) => [g.id, g]));
-    this.syncGeneratorFields();
+    if (!catalog.algorithms.some((a) => a.id === this.algorithm)) this.algorithm = catalog.algorithms[0]?.id ?? null;
+    this.renderAlgorithmTiles();
+    this.renderQueueTiles();
+    this.renderGeneratorTiles(generators.generators);
     this.simulate();
   }
 
-  fillQueues() {
-    if (!this.catalog) return;
-    const algorithm = this.catalog.algorithms.find((a) => a.id === this.$('#vis-algorithm').value);
-    const select = this.$('#vis-queue');
-    const previous = select.value;
-    const names = Object.fromEntries(this.catalog.queues.map((q) => [q.id, q.name]));
-    select.replaceChildren(
-      ...(algorithm?.queues ?? []).map((id) => {
-        const name = names[id] ?? id;
-        const option = new Option(name.replace(/\s*\(.*\)\s*$/, ''), id);
-        option.title = name;
-        return option;
-      }),
-    );
-    if ([...select.options].some((o) => o.value === previous)) select.value = previous;
+  renderAlgorithmTiles() {
+    const items = this.catalog.algorithms.map(describeAlgorithm);
+    for (const planned of PLANNED_ALGORITHMS) {
+      if (items.length < 2 && !items.some((i) => i.id === planned.id)) items.push(planned);
+    }
+    renderTiles(this.$('#vis-algorithms'), items, this.algorithm, (id) => {
+      this.algorithm = id;
+      this.renderAlgorithmTiles();
+      this.renderQueueTiles();
+      this.resetStep = true;
+      this.simulate();
+    });
   }
 
-  syncGeneratorFields() {
-    const type = this.$('#gen-type').value;
-    this.$('#gen-degree-field').hidden = type !== 'random';
-    this.$('#gen-description').textContent = this.generatorInfo?.[type]?.description ?? '';
+  renderQueueTiles() {
+    const algorithm = this.catalog.algorithms.find((a) => a.id === this.algorithm);
+    const ids = algorithm?.queues ?? [];
+    if (!ids.includes(this.queue)) this.queue = ids[0] ?? null;
+    const items = ids.map((id) => describeQueue(id, this.catalog));
+    for (const planned of PLANNED_QUEUES) {
+      if (items.length < 3 && !items.some((i) => i.id === planned.id)) items.push(planned);
+    }
+    renderTiles(this.$('#vis-queues'), items, this.queue, (id) => {
+      this.queue = id;
+      this.renderQueueTiles();
+      this.simulate();
+    });
+    this.renderSubtitle();
+  }
+
+  renderGeneratorTiles(generators) {
+    const items = generators.map((g) => ({
+      id: g.id,
+      ...(GENERATOR_META[g.id] ?? { icon: 'random', name: g.name ?? g.id }),
+      title: g.description ?? g.name,
+    }));
+    if (!items.some((i) => i.id === this.genType)) this.genType = items[0]?.id;
+    renderTiles(this.$('#gen-types'), items, this.genType, (id) => {
+      this.genType = id;
+      this.renderGeneratorTiles(generators);
+    });
+    this.$('#gen-degree-field').hidden = this.genType !== 'random';
+  }
+
+  renderSubtitle() {
+    const algorithm = this.catalog?.algorithms.find((a) => a.id === this.algorithm);
+    const algo = algorithm ? describeAlgorithm(algorithm).name : '…';
+    const queue = this.queue && this.catalog ? describeQueue(this.queue, this.catalog) : null;
+    document.getElementById('vis-subtitle').textContent = queue ? `${algo} / ${queue.name} heap (${queue.sub})` : algo;
   }
 
   setActive(active) {
@@ -189,7 +276,6 @@ export class Visualizer {
     this.pause();
     this.resetStep = true;
     this.source = 0;
-    this.$('#graph-directed').checked = EXAMPLE.directed;
     this.model.load({ directed: EXAMPLE.directed, edges: EXAMPLE.edges }, EXAMPLE.positions);
   }
 
@@ -197,16 +283,15 @@ export class Visualizer {
     const $ = this.$;
     const n = Number($('#gen-n').value);
     if (!Number.isInteger(n) || n < 1 || n > MAX_VERTICES) {
-      this.showMessage(`Choose between 1 and ${MAX_VERTICES} vertices; larger graphs are unreadable on screen.`, true);
+      this.showMessage(`Vertices: 1 to ${MAX_VERTICES}.`, true);
       return;
     }
-    const type = $('#gen-type').value || 'random';
     const seed = Number($('#gen-seed').value) || 0;
     const config = {
-      type,
+      type: this.genType,
       vertexCount: n,
       averageDegree: Number($('#gen-degree').value),
-      directed: $('#graph-directed').checked,
+      directed: this.model.directed,
       connected: true,
       minWeight: Number($('#gen-min').value),
       maxWeight: Number($('#gen-max').value),
@@ -221,7 +306,8 @@ export class Visualizer {
       this.pause();
       this.resetStep = true;
       this.source = 0;
-      this.model.load(graph, layoutFor(type, graph.vertexCount, graph.edges, seed + 1));
+      this.model.load(graph, layoutFor(this.genType, graph.vertexCount, graph.edges, seed + 1));
+      if (this.genType === 'random') this.canvas.autoLayout();
     } catch (error) {
       this.showMessage(error.message, true);
     } finally {
@@ -231,8 +317,8 @@ export class Visualizer {
 
   setSource(v) {
     if (v < 0 || v >= this.model.n || v === this.source) return;
+    this.pause();
     this.source = v;
-    this.$('#vis-source').value = String(v);
     this.resetStep = true;
     this.simulate();
   }
@@ -248,19 +334,10 @@ export class Visualizer {
   onStructureChange() {
     const n = this.model.n;
     if (this.source >= n) this.source = Math.max(0, n - 1);
-
-    const select = this.$('#vis-source');
-    const options = [];
-    for (let v = 0; v < n; v++) options.push(new Option(`Vertex ${v}`, v));
-    select.replaceChildren(...options);
-    select.value = String(this.source);
-    select.disabled = n === 0;
-
-    this.$('#graph-stats').textContent = n === 0
-      ? 'Empty graph'
-      : `${n} ${n === 1 ? 'vertex' : 'vertices'}, ${this.model.edges.length} ${this.model.edges.length === 1 ? 'edge' : 'edges'}`;
+    this.$('#stat-v').textContent = String(n);
+    this.$('#stat-e').textContent = String(this.model.edges.length);
     this.$('#canvas-empty').hidden = n > 0;
-    this.$('#graph-directed').checked = this.model.directed;
+    this.$('#graph-directed').setAttribute('aria-pressed', String(this.model.directed));
 
     // The old trace no longer matches the graph; draw the plain graph until the new one arrives.
     this.stale = true;
@@ -282,11 +359,11 @@ export class Visualizer {
       this.render();
       return;
     }
-    if (!this.catalog) return;
+    if (!this.catalog || !this.algorithm || !this.queue) return;
 
     const body = {
-      algorithm: this.$('#vis-algorithm').value,
-      queue: this.$('#vis-queue').value,
+      algorithm: this.algorithm,
+      queue: this.queue,
       source: this.source,
       graph: this.model.toApi(),
     };
@@ -311,7 +388,7 @@ export class Visualizer {
       this.tracer = null;
       this.stale = false;
       this.render();
-      this.showMessage(`Simulation failed. ${error.message}`, true);
+      this.showMessage(error.message, true);
     }
   }
 
@@ -346,8 +423,7 @@ export class Visualizer {
     this.carry = 0;
     const tick = (now) => {
       if (!this.playing) return;
-      const rate = Number(this.$('#play-speed').value);
-      this.carry += ((now - this.lastTick) / 1000) * rate;
+      this.carry += ((now - this.lastTick) / 1000) * this.speed;
       this.lastTick = now;
       const advance = Math.floor(this.carry);
       if (advance > 0) {
@@ -368,7 +444,7 @@ export class Visualizer {
   pause() {
     this.playing = false;
     cancelAnimationFrame(this.frame);
-    this.renderTransport?.();
+    this.renderTransport();
   }
 
   onKey(event) {
@@ -391,8 +467,12 @@ export class Visualizer {
       this.seek(0);
     } else if (key === 'End') {
       this.seek(this.total());
+    } else if (key === 'Delete' || key === 'Backspace') {
+      if (!this.canvas.deleteSelected()) return;
     } else if (key === 'Escape') {
-      this.setTool('move');
+      if (this.canvas.link) this.canvas.cancelLink();
+      else if (this.canvas.selected) this.canvas.select(null);
+      else this.setTool('move');
     } else {
       return;
     }
@@ -455,96 +535,99 @@ export class Visualizer {
     $('#play-last').disabled = !ready || this.step >= total;
     const toggle = $('#play-toggle');
     toggle.disabled = !ready;
-    toggle.textContent = this.playing ? 'Pause' : this.step >= total && total > 0 ? 'Replay' : 'Play';
-    toggle.setAttribute('aria-pressed', String(this.playing));
+    const label = this.playing ? 'Pause' : 'Play';
+    if (toggle.dataset.state !== label) {
+      toggle.dataset.state = label;
+      toggle.innerHTML = icon(this.playing ? 'pause' : 'play');
+      toggle.title = `${label} (Space)`;
+      toggle.setAttribute('aria-label', label);
+    }
   }
 
   renderNarration(state) {
-    const node = this.$('#narration');
-    node.classList.remove('is-error');
+    let tag = '';
+    let kind = 'muted';
+    let text = '';
     if (this.message) {
-      node.textContent = this.message.text;
-      node.classList.toggle('is-error', this.message.isError);
+      tag = this.message.isError ? 'Error' : 'Note';
+      kind = this.message.isError ? 'error' : 'muted';
+      text = this.message.text;
       this.message = null;
-      return;
-    }
-    if (this.model.n === 0) {
-      node.textContent = 'The graph is empty. Add vertices with the Add vertex tool, or generate a graph.';
+    } else if (this.model.n === 0) {
+      tag = 'Empty';
+      text = 'add vertices or generate a graph';
     } else if (!this.simulation || this.stale) {
-      node.textContent = this.catalog ? 'Running the algorithm…' : 'Waiting for the backend…';
+      tag = 'Wait';
+      text = this.catalog ? 'running…' : 'waiting for the backend…';
     } else if (this.step === 0) {
-      node.textContent = `${this.simulation.stepCount} steps recorded. Press Play or step forward to begin.`;
+      tag = 'Ready';
+      kind = 'source';
+      text = `${this.simulation.stepCount} steps from source ${this.source}`;
     } else {
-      node.textContent = describe(this.simulation.steps[this.step - 1], state);
+      ({ tag, kind, text } = describe(this.simulation.steps[this.step - 1], state));
     }
+    const tagNode = this.$('#narration-tag');
+    tagNode.textContent = tag;
+    tagNode.dataset.kind = kind;
+    this.$('#narration-text').textContent = text;
   }
 
   renderQueue(state) {
     const list = this.$('#pq-list');
-    const count = this.$('#pq-count');
+    const empty = this.$('#pq-empty');
     if (!state) {
       list.replaceChildren();
-      count.textContent = '';
-      this.$('#pq-empty').hidden = false;
-      this.$('#pq-empty').textContent = 'Not started.';
+      this.$('#pq-count').textContent = '0';
+      empty.hidden = false;
+      empty.textContent = '–';
       return;
     }
 
     const entries = [...state.queue.entries()].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-    count.textContent = String(entries.length);
-    this.$('#pq-empty').hidden = entries.length > 0;
-    this.$('#pq-empty').textContent = state.finished ? 'Empty. All reachable vertices are settled.' : 'Empty.';
+    this.$('#pq-count').textContent = String(entries.length);
+    empty.hidden = entries.length > 0;
+    empty.textContent = 'empty';
 
     const limit = 40;
     const items = entries.slice(0, limit).map(([vertex, key], i) => {
       const li = document.createElement('li');
       if (i === 0) li.classList.add('is-min');
       const change = state.queueChange?.vertex === vertex ? state.queueChange.kind : null;
-      if (change) li.classList.add(`is-${change}`);
-      li.innerHTML = `<span class="pq-vertex">${vertex}</span><span class="pq-key">${formatNumber(key)}</span>`;
-      if (change) {
-        const note = document.createElement('span');
-        note.className = 'pq-note';
-        note.textContent = change === 'insert' ? 'inserted' : 'key decreased';
-        li.appendChild(note);
-      }
+      if (change) li.classList.add('is-changed');
+      if (change) li.title = change === 'insert' ? 'inserted' : 'key decreased';
+      li.innerHTML =
+        `<span class="pq-vertex">${vertex}</span><span class="pq-key">${formatNumber(key)}</span>` +
+        (change === 'decrease' ? '<span class="pq-note">↓</span>' : change === 'insert' ? '<span class="pq-note">+</span>' : '');
       return li;
     });
     if (entries.length > limit) {
       const li = document.createElement('li');
       li.className = 'pq-more';
-      li.textContent = `${entries.length - limit} more`;
+      li.textContent = `+${entries.length - limit}`;
       items.push(li);
     }
     list.replaceChildren(...items);
   }
 
   renderDistances(state) {
-    const body = this.$('#dist-body');
     const rows = [];
     for (let v = 0; v < this.model.n; v++) {
       const tr = document.createElement('tr');
       tr.dataset.v = v;
-      let status = 'Unvisited';
+      const classes = [];
+      if (v === this.source) classes.push('is-source');
       if (state) {
-        if (v === state.current) {
-          tr.className = 'is-current';
-          status = 'Current';
-        } else if (state.extracted[v]) {
-          tr.className = 'is-settled';
-          status = 'Settled';
-        } else if (state.queue.has(v)) {
-          tr.className = 'is-queued';
-          status = 'In queue';
-        }
-        if (state.finished && state.dist[v] === null) status = 'Unreachable';
-        if (v === state.distChanged) tr.classList.add('dist-changed');
+        if (v === state.current) classes.push('is-current');
+        else if (state.extracted[v]) classes.push('is-settled');
+        else if (state.queue.has(v)) classes.push('is-queued');
+        if (v === state.distChanged) classes.push('dist-changed');
       }
-      const d = state ? formatNumber(state.dist[v]) : '';
-      const p = state && state.pred[v] !== null ? state.pred[v] : '';
-      tr.innerHTML = `<th scope="row"><span class="swatch"></span>${v}${v === this.source ? ' <span class="tag">source</span>' : ''}</th><td>${d}</td><td>${p}</td><td class="status">${status}</td>`;
+      tr.className = classes.join(' ');
+      const d = state ? formatNumber(state.dist[v]) : '–';
+      const p = state && state.pred[v] !== null ? state.pred[v] : '–';
+      tr.innerHTML = `<th scope="row"><span class="swatch"></span>${v}</th><td>${d}</td><td>${p}</td>`;
       rows.push(tr);
     }
-    body.replaceChildren(...rows);
+    this.$('#dist-body').replaceChildren(...rows);
   }
 }
