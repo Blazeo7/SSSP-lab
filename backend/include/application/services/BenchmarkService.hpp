@@ -1,0 +1,54 @@
+#pragma once
+
+#include <cstddef>
+#include <mutex>
+#include <vector>
+
+#include "application/algorithms/AlgorithmConfig.hpp"
+#include "application/graphs/GraphGenerator.hpp"
+
+namespace sp {
+
+struct BenchmarkVariant {
+  AlgorithmType algorithm;
+  PriorityQueueType queue;
+};
+
+struct BenchmarkConfig {
+  // Graph family; `vertex_count` is overwritten by each entry of `vertex_counts`.
+  GeneratorConfig graph;
+  std::vector<int> vertex_counts;
+  std::vector<BenchmarkVariant> variants;
+  int repetitions{5};
+};
+
+struct BenchmarkMeasurement {
+  BenchmarkVariant variant;
+  int vertex_count{0};
+  std::size_t edge_count{0};
+  std::vector<double> times_ms;
+  double mean_ms{0.0};
+  double median_ms{0.0};
+  double min_ms{0.0};
+  double max_ms{0.0};
+  double stddev_ms{0.0};
+  // Distances equal those of the first variant on the same graph (sanity check of the speedup).
+  bool matches_reference{true};
+};
+
+struct BenchmarkResult {
+  std::vector<BenchmarkMeasurement> measurements;
+};
+
+class BenchmarkService {
+ public:
+  // Runs every variant on the same generated graph for each size, source vertex 0.
+  // Each variant gets one untimed warm-up run, then `repetitions` timed `runFast()` calls.
+  // Benchmarks are serialized so concurrent requests don't distort each other's timings.
+  [[nodiscard]] BenchmarkResult run(const BenchmarkConfig& config);
+
+ private:
+  std::mutex mutex_;
+};
+
+}  // namespace sp
