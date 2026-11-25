@@ -1,9 +1,11 @@
 import { api, apiBase, setApiBase } from './api.js';
 import { Benchmark } from './benchmark.js';
 import { hydrateIcons, icon } from './icons.js';
+import { initSliders } from './sliders.js';
 import { Visualizer } from './visualizer.js';
 
 hydrateIcons();
+initSliders();
 
 const views = {
   visualize: { root: document.getElementById('view-visualize') },

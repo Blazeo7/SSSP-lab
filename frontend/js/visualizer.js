@@ -11,19 +11,21 @@ const MAX_VERTICES = 150;
 const RESIMULATE_DELAY_MS = 120;
 
 // Display metadata for known catalog ids. Anything else falls back to the catalog name.
+// `label` builds variant names such as "Dijkstra Binary" or "Duan Custom Binary".
+// N = vertices, M = edges, always upper case.
 export const ALGORITHM_META = {
-  dijkstra: { icon: 'dijkstra', name: 'Dijkstra', sub: 'O(m + n log n)' },
+  dijkstra: { icon: 'dijkstra', name: 'Dijkstra', label: 'Dijkstra', sub: 'O(M + N log N)' },
 };
 export const QUEUE_META = {
-  binary_heap: { icon: 'heap', name: 'Binary', sub: 'Boost' },
-  fibonacci_heap: { icon: 'fibonacci', name: 'Fibonacci', sub: 'Boost' },
+  binary_heap: { icon: 'heap', name: 'Binary', label: 'Binary', sub: 'Boost' },
+  fibonacci_heap: { icon: 'fibonacci', name: 'Fibonacci', label: 'Fibonacci', sub: 'Boost' },
 };
 // Planned but not yet in the backend; shown disabled until the catalog lists them.
 export const PLANNED_ALGORITHMS = [
-  { id: 'duan', icon: 'bolt', name: 'Duan et al.', sub: 'O(m log<sup>2/3</sup> n)', soon: true },
+  { id: 'duan', icon: 'bolt', name: 'Duan et al.', label: 'Duan', sub: 'O(M log<sup>2/3</sup> N)', soon: true },
 ];
 export const PLANNED_QUEUES = [
-  { id: 'custom_binary_heap', icon: 'cpu', name: 'Binary', sub: 'Custom', soon: true },
+  { id: 'custom_binary_heap', icon: 'cpu', name: 'Binary', label: 'Custom Binary', sub: 'Custom', soon: true },
 ];
 const GENERATOR_META = {
   random: { icon: 'random', name: 'Random' },
@@ -86,16 +88,13 @@ export function renderTiles(container, items, selected, onSelect) {
 }
 
 export function describeAlgorithm(entry) {
-  return { id: entry.id, ...(ALGORITHM_META[entry.id] ?? { icon: 'dijkstra', name: entry.name }), title: entry.name };
+  return { id: entry.id, ...(ALGORITHM_META[entry.id] ?? { icon: 'dijkstra', name: entry.name, label: entry.name }), title: entry.name };
 }
 
 export function describeQueue(id, catalog) {
   const name = catalog.queues.find((q) => q.id === id)?.name ?? id;
-  const meta = QUEUE_META[id] ?? {
-    icon: 'cpu',
-    name: name.replace(/\s*\(.*\)\s*$/, ''),
-    sub: name.match(/\((.*)\)/)?.[1] ?? '',
-  };
+  const short = name.replace(/\s*\(.*\)\s*$/, '');
+  const meta = QUEUE_META[id] ?? { icon: 'cpu', name: short, label: short, sub: name.match(/\((.*)\)/)?.[1] ?? '' };
   return { id, ...meta, title: name };
 }
 
@@ -130,14 +129,20 @@ export class Visualizer {
       onMessage: (text) => this.showMessage(text, true),
     });
 
+    // Undo snapshots also carry the source vertex, so undoing a deletion restores it.
+    this.model.snapshotExtra = () => ({ source: this.source });
     this.model.addEventListener('change', (event) => {
-      if (event.detail.kind === 'structure') this.onStructureChange();
+      const { kind, restored } = event.detail;
+      if (restored && Number.isInteger(restored.source)) this.source = restored.source;
+      if (kind === 'structure') this.onStructureChange();
     });
+    this.model.addEventListener('history', () => this.renderHistoryButtons());
 
     this.bindControls();
     this.renderGeneratorTiles([{ id: 'random' }, { id: 'grid' }, { id: 'complete' }]);
     this.setTool('move');
     this.loadExample();
+    this.model.resetHistory();
   }
 
   // ------------------------------------------------------------------ setup
@@ -159,6 +164,8 @@ export class Visualizer {
     }
     $('#graph-directed').addEventListener('click', () => this.model.setDirected(!this.model.directed));
     $('#graph-relayout').addEventListener('click', () => this.canvas.autoLayout(true));
+    $('#graph-undo').addEventListener('click', () => this.model.undo());
+    $('#graph-redo').addEventListener('click', () => this.model.redo());
     $('#graph-fit').addEventListener('click', () => this.canvas.fit());
     $('#graph-clear').addEventListener('click', () => {
       this.pause();
@@ -307,7 +314,7 @@ export class Visualizer {
       this.resetStep = true;
       this.source = 0;
       this.model.load(graph, layoutFor(this.genType, graph.vertexCount, graph.edges, seed + 1));
-      if (this.genType === 'random') this.canvas.autoLayout();
+      if (this.genType === 'random') this.canvas.autoLayout(false, false);
     } catch (error) {
       this.showMessage(error.message, true);
     } finally {
@@ -447,10 +454,26 @@ export class Visualizer {
     this.renderTransport();
   }
 
+  renderHistoryButtons() {
+    this.$('#graph-undo').disabled = !this.model.canUndo;
+    this.$('#graph-redo').disabled = !this.model.canRedo;
+  }
+
   onKey(event) {
-    if (!this.active || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!this.active) return;
     const tag = event.target.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+    // Ctrl+Z undo, Ctrl+Shift+Z / Ctrl+Y redo (Cmd on macOS).
+    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+      const key = event.key.toLowerCase();
+      if (key === 'z' && !event.shiftKey) this.model.undo();
+      else if ((key === 'z' && event.shiftKey) || key === 'y') this.model.redo();
+      else return;
+      event.preventDefault();
+      return;
+    }
+    if (event.altKey) return;
 
     const key = event.key;
     if (TOOL_KEYS[key.toLowerCase()]) {

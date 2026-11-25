@@ -34,12 +34,12 @@ const MEASURES = {
     value: (ms, row) => ms,
   },
   perEdge: {
-    label: (stat) => `${stat} time per edge (ns)`,
+    label: (stat) => `${stat} time per edge, ns / M`,
     unit: 'ns',
     value: (ms, row) => (row.edgeCount > 0 ? (ms * 1e6) / row.edgeCount : NaN),
   },
   normalized: {
-    label: (stat) => `${stat} time / (m + n log₂ n) (ns)`,
+    label: (stat) => `${stat} time, ns / (M + N log₂ N)`,
     unit: 'ns',
     value: (ms, row) => {
       const n = row.vertexCount;
@@ -112,7 +112,10 @@ export class Benchmark {
     this.root = root;
     this.$ = (selector) => root.querySelector(selector);
     this.variants = [];
-    this.selectedVariants = new Set();
+    this.algorithmTiles = [];
+    this.queueTiles = [];
+    this.selectedAlgorithms = new Set();
+    this.selectedQueues = new Set();
     this.benchType = 'random';
     this.generators = [{ id: 'random' }, { id: 'grid' }, { id: 'complete' }];
     this.results = null;
@@ -146,28 +149,31 @@ export class Benchmark {
   }
 
   setCatalog(catalog, generators) {
-    const multipleAlgorithms = catalog.algorithms.length > 1;
+    // Every supported (algorithm, queue) pair is a variant; its colour follows catalog order.
     this.variants = catalog.algorithms.flatMap((algorithm) => {
       const algo = describeAlgorithm(algorithm);
       return algorithm.queues.map((queue) => {
         const q = describeQueue(queue, catalog);
-        const heap = `${q.name} (${q.sub})`;
-        return {
-          key: `${algorithm.id}/${queue}`,
-          algorithm: algorithm.id,
-          queue,
-          icon: q.icon,
-          name: q.name,
-          sub: multipleAlgorithms ? `${algo.name}, ${q.sub}` : q.sub,
-          label: multipleAlgorithms ? `${algo.name}, ${heap}` : heap,
-          shortLabel: multipleAlgorithms ? `${algo.name}, ${q.name}` : q.name,
-        };
+        const name = `${algo.label} ${q.label}`;
+        return { key: `${algorithm.id}/${queue}`, algorithm: algorithm.id, queue, label: name, shortLabel: name };
       });
     });
     this.variants.forEach((variant, i) => {
       variant.color = SERIES_COLORS[i % SERIES_COLORS.length];
     });
-    this.selectedVariants = new Set(this.variants.map((v) => v.key));
+
+    // Tiles: implemented algorithms / queues first, then the planned ones (disabled).
+    this.algorithmTiles = [
+      ...catalog.algorithms.map(describeAlgorithm),
+      ...PLANNED_ALGORITHMS.filter((p) => !catalog.algorithms.some((a) => a.id === p.id)),
+    ];
+    const queueIds = [...new Set(catalog.algorithms.flatMap((a) => a.queues))];
+    this.queueTiles = [
+      ...queueIds.map((id) => describeQueue(id, catalog)),
+      ...PLANNED_QUEUES.filter((p) => !queueIds.includes(p.id)),
+    ];
+    this.selectedAlgorithms = new Set(catalog.algorithms.map((a) => a.id));
+    this.selectedQueues = new Set(queueIds);
     this.renderVariantTiles();
 
     this.generators = generators.generators;
@@ -176,42 +182,32 @@ export class Benchmark {
   }
 
   renderVariantTiles() {
-    const box = this.$('#bench-variants');
-    const planned = [
-      ...PLANNED_ALGORITHMS.filter((p) => !this.variants.some((v) => v.algorithm === p.id)),
-      ...PLANNED_QUEUES.filter((p) => !this.variants.some((v) => v.queue === p.id)),
-    ];
-    box.replaceChildren(
-      ...this.variants.map((variant) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'tile variant-tile';
-        button.style.setProperty('--series', variant.color);
-        button.title = variant.label;
-        button.setAttribute('aria-pressed', String(this.selectedVariants.has(variant.key)));
-        button.innerHTML =
-          icon(variant.icon) +
-          `<span class="tile-name">${variant.name}</span><span class="tile-sub">${variant.sub}</span>`;
-        button.addEventListener('click', () => {
-          if (this.selectedVariants.has(variant.key)) this.selectedVariants.delete(variant.key);
-          else this.selectedVariants.add(variant.key);
-          this.renderVariantTiles();
-          this.updatePlan();
-        });
-        return button;
-      }),
-      ...planned.map((item) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'tile variant-tile';
-        button.disabled = true;
-        button.title = `${item.name} (${item.sub}): not implemented yet`;
-        button.innerHTML =
-          icon(item.icon) +
-          `<span class="tile-name">${item.name}</span><span class="tile-sub">${item.sub}</span><span class="tile-soon">soon</span>`;
-        return button;
-      }),
-    );
+    const toggles = (container, items, selected) => {
+      container.replaceChildren(
+        ...items.map((item) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'tile';
+          button.disabled = Boolean(item.soon);
+          button.title = item.soon ? `${item.name}: not implemented yet` : item.title ?? item.name;
+          button.setAttribute('aria-pressed', String(selected.has(item.id)));
+          button.innerHTML =
+            icon(item.icon) +
+            `<span class="tile-name">${item.name}</span>` +
+            (item.sub ? `<span class="tile-sub">${item.sub}</span>` : '') +
+            (item.soon ? '<span class="tile-soon">soon</span>' : '');
+          button.addEventListener('click', () => {
+            if (selected.has(item.id)) selected.delete(item.id);
+            else selected.add(item.id);
+            this.renderVariantTiles();
+            this.updatePlan();
+          });
+          return button;
+        }),
+      );
+    };
+    toggles(this.$('#bench-algorithms'), this.algorithmTiles, this.selectedAlgorithms);
+    toggles(this.$('#bench-queues'), this.queueTiles, this.selectedQueues);
   }
 
   renderFamilyTiles() {
@@ -248,7 +244,7 @@ export class Benchmark {
       const to = value('#size-to');
       const count = value('#size-points');
       const degree = value('#size-degree');
-      if (!(from >= 1 && to >= from)) errors.push('Vertex counts need 1 ≤ from ≤ to.');
+      if (!(from >= 1 && to >= from)) errors.push('Vertex counts need 1 ≤ N from ≤ N to.');
       if (!(count >= 1 && count <= LIMITS.maxPoints)) errors.push(`Use 1 to ${LIMITS.maxPoints} points.`);
       if (type === 'random' && !(degree >= 0)) errors.push('Average degree must be non-negative.');
       if (!errors.length) {
@@ -288,8 +284,10 @@ export class Benchmark {
       errors.push(`Repetitions must be 1 to ${LIMITS.maxRepetitions}.`);
     }
 
-    const variants = this.variants.filter((v) => this.selectedVariants.has(v.key));
-    if (this.variants.length && !variants.length) errors.push('Select at least one variant.');
+    const variants = this.variants.filter(
+      (v) => this.selectedAlgorithms.has(v.algorithm) && this.selectedQueues.has(v.queue),
+    );
+    if (this.variants.length && !variants.length) errors.push('Select at least one algorithm and one heap.');
     if (!this.variants.length) errors.push('Waiting for the backend to list the variants.');
 
     return {
@@ -328,8 +326,8 @@ export class Benchmark {
       const xs = plan.points.map((p) => (plan.sweep === 'size' ? compact.format(p.n) : p.degree)).join(' · ');
       const runs = plan.points.length * plan.variants.length * (plan.repetitions + 1);
       summary.innerHTML =
-        `<span class="plan-xs">${plan.sweep === 'size' ? 'n' : 'deg'} = ${xs}</span>` +
-        `<span>max ${compact.format(plan.largest.n)} V / ${compact.format(plan.largest.m)} E</span>` +
+        `<span class="plan-xs">${plan.sweep === 'size' ? 'N' : 'deg'} = ${xs}</span>` +
+        `<span>max N ${compact.format(plan.largest.n)}, M ${compact.format(plan.largest.m)}</span>` +
         `<span>${full.format(runs)} runs</span>`;
     }
     this.$('#bench-run').disabled = plan.errors.length > 0 || Boolean(this.controller);
@@ -353,7 +351,7 @@ export class Benchmark {
     let completed = 0;
     let status = '';
     for (const point of plan.points) {
-      const label = plan.sweep === 'size' ? `n = ${full.format(point.n)}` : `degree ${point.degree}`;
+      const label = plan.sweep === 'size' ? `N = ${full.format(point.n)}` : `degree ${point.degree}`;
       this.setProgress(completed, plan.points.length, `Timing ${label} (${completed + 1} of ${plan.points.length})…`);
       try {
         const response = await api.benchmark(
@@ -452,7 +450,7 @@ export class Benchmark {
 
     renderLineChart(chart, {
       series: this.seriesData(),
-      xLabel: sweep === 'size' ? 'Vertices (n)' : 'Average degree (m / n)',
+      xLabel: sweep === 'size' ? 'Vertices (N)' : 'Average degree (M / N)',
       yLabel: measure.label(statName),
       xLog: this.$('#chart-xlog').checked,
       yLog: this.$('#chart-ylog').checked,
@@ -461,8 +459,8 @@ export class Benchmark {
       formatValue: (v) => `${significant(v)} ${unit}`,
       formatTooltipX: (v) => {
         const row = this.results.rows.find((r) => r.x === v);
-        const edges = row ? `, m = ${full.format(row.edgeCount)}` : '';
-        return sweep === 'size' ? `n = ${full.format(v)}${edges}` : `Degree ${v} (n = ${full.format(row?.vertexCount ?? 0)}${edges})`;
+        const edges = row ? `, M = ${full.format(row.edgeCount)}` : '';
+        return sweep === 'size' ? `N = ${full.format(v)}${edges}` : `Degree ${v} (N = ${full.format(row?.vertexCount ?? 0)}${edges})`;
       },
     });
   }
@@ -473,7 +471,7 @@ export class Benchmark {
       legend.replaceChildren();
       return;
     }
-    const xName = this.results.plan.sweep === 'size' ? 'n' : 'degree';
+    const xName = this.results.plan.sweep === 'size' ? 'N' : 'degree';
     legend.replaceChildren(
       ...this.seriesData().map((series) => {
         const slope = logLogSlope(series.rows.map((r) => ({ x: r.x, y: r.medianMs })));
@@ -512,7 +510,7 @@ export class Benchmark {
       const rows = series.map((s) => ({ s, row: s.rows.find((r) => r.x === at) })).sort((a, b) => a.row.medianMs - b.row.medianMs);
       const fastest = rows[0].row.medianMs;
       const slowest = rows[rows.length - 1].row.medianMs;
-      head = `${sweep === 'size' ? `n = ${full.format(at)}` : `deg = ${at}`}, m = ${full.format(rows[0].row.edgeCount)}`;
+      head = `${sweep === 'size' ? `N = ${full.format(at)}` : `deg = ${at}`}, M = ${full.format(rows[0].row.edgeCount)}`;
       bars = rows
         .map(({ s, row }, i) =>
           `<div class="verdict-row" style="--series:${s.color}">` +
@@ -560,8 +558,9 @@ export class Benchmark {
         const fastest = Math.min(...rows.map((r) => r.medianMs));
         const first = rows[0];
         const graph =
-          `<b>n</b> ${full.format(first.vertexCount)}<b>m</b> ${full.format(first.edgeCount)}` +
-          `<b>deg</b> ${significant(first.edgeCount / Math.max(1, first.vertexCount))}`;
+          `<span class="gh-item" title="N: number of vertices"><b>N</b>${full.format(first.vertexCount)}</span>` +
+          `<span class="gh-item" title="M: number of edges"><b>M</b>${full.format(first.edgeCount)}</span>` +
+          `<span class="gh-item" title="deg: average out-degree, M / N"><b>deg</b>${significant(first.edgeCount / Math.max(1, first.vertexCount))}</span>`;
         const head = `<tr class="group-head"><th scope="rowgroup" colspan="8">${graph}</th></tr>`;
         const body = rows
           .map((r) => {

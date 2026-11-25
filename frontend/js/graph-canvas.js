@@ -77,7 +77,7 @@ export class GraphCanvas {
   /**
    * Cytoscape's wheel zoom scales with the raw delta: a touchpad tick (~10 px) barely moves,
    * a mouse notch (~100 px) jumps ×2.5. Clamp each event and use a fixed gain instead, so a
-   * touchpad tick zooms ≈×1.13 and a mouse notch ≈×1.6. Captured on the wrapper so the
+   * touchpad tick zooms ≈×1.08 and a mouse notch ≈×1.38. Captured on the wrapper so the
    * event never reaches Cytoscape's own handler; pinch-zoom on touch screens is untouched.
    */
   bindWheelZoom() {
@@ -90,7 +90,7 @@ export class GraphCanvas {
       const step = Math.max(-40, Math.min(40, px));
       const box = container.getBoundingClientRect();
       this.cy.zoom({
-        level: this.cy.zoom() * Math.exp(-step * 0.012),
+        level: this.cy.zoom() * Math.exp(-step * 0.008),
         renderedPosition: { x: e.clientX - box.left, y: e.clientY - box.top },
       });
     }, { capture: true, passive: false });
@@ -333,8 +333,9 @@ export class GraphCanvas {
    * Force-directed placement with Cytoscape's CoSE layout; positions flow back into the model.
    * randomize = false refines the current positions (deterministic), true starts afresh.
    */
-  autoLayout(randomize = false) {
+  autoLayout(randomize = false, record = true) {
     if (this.model.n < 2) return;
+    if (record) this.model.checkpoint();
     const vertices = this.cy.nodes('.vertex');
     this.cy.layout({
       name: 'cose',
@@ -359,12 +360,20 @@ export class GraphCanvas {
       this.cy.reset();
       return;
     }
-    // Padding leaves room for the floating toolbar (top) and legend (bottom).
-    this.cy.fit(this.cy.elements(), 76);
-    if (this.cy.zoom() > 1.25) {
-      this.cy.zoom(1.25);
-      this.cy.center();
-    }
+    const box = this.cy.nodes().boundingBox();
+    const width = this.cy.width();
+    const height = this.cy.height();
+    const pad = { top: 64, bottom: 56, side: 32 };
+    const availW = Math.max(40, width - 2 * pad.side);
+    const availH = Math.max(40, height - pad.top - pad.bottom);
+    const zoom = Math.min(availW / Math.max(box.w, 1), availH / Math.max(box.h, 1), 1.7);
+    this.cy.viewport({
+      zoom,
+      pan: {
+        x: pad.side + (availW - box.w * zoom) / 2 - box.x1 * zoom,
+        y: pad.top + (availH - box.h * zoom) / 2 - box.y1 * zoom,
+      },
+    });
   }
 
   // ---------------------------------------------------------------- state
@@ -520,9 +529,28 @@ export class GraphCanvas {
         this.applyState();
       }
     });
-    // Right-click aborts a link in progress.
-    cy.on('cxttap', () => this.cancelLink());
+    // Right mouse button aborts a link in progress. A native listener, because Cytoscape
+    // does not report a right press while the left button is held mid-drag.
+    cy.container().addEventListener('mousedown', (e) => {
+      if (e.button === 2 && this.link) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.cancelLink();
+      }
+    }, true);
     cy.container().addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Dragging vertices is one undo step per drag (saved only if something moved).
+    cy.on('grab', 'node.vertex', () => {
+      this.dragStart = this.model.snapshot();
+    });
+    cy.on('free', 'node.vertex', () => {
+      const before = this.dragStart;
+      this.dragStart = null;
+      if (before && before.vertices.some((p, i) => p.x !== this.model.vertices[i]?.x || p.y !== this.model.vertices[i]?.y)) {
+        this.model.pushHistory(before);
+      }
+    });
 
     cy.on('tapend', (e) => {
       if (!this.link) return;
@@ -608,8 +636,10 @@ export class GraphCanvas {
     } else if (target === null && position) {
       const origin = toCy(this.model.vertices[from]);
       if (Math.hypot(position.x - origin.x, position.y - origin.y) > this.r * 3) {
-        const created = this.model.addVertex(position.x / SCALE, position.y / SCALE);
-        index = this.model.addEdge(from, created, this.lastWeight);
+        index = this.model.batch(() => {
+          const created = this.model.addVertex(position.x / SCALE, position.y / SCALE);
+          return this.model.addEdge(from, created, this.lastWeight);
+        });
       }
     }
     if (index >= 0) this.editWeight(index);
