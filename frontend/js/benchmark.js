@@ -232,7 +232,7 @@ export class Benchmark {
   readPlan() {
     const $ = this.$;
     const value = (id) => Number($(id).value);
-    const sweep = this.root.querySelector('input[name="sweep"]:checked').value;
+    const sweep = this.radioValue('sweep', 'size');
     const type = sweep === 'density' ? 'random' : this.benchType;
     const directed = $('#bench-directed').checked;
     const connected = $('#bench-connected').checked;
@@ -311,7 +311,7 @@ export class Benchmark {
   }
 
   updatePlan() {
-    const sweep = this.root.querySelector('input[name="sweep"]:checked').value;
+    const sweep = this.radioValue('sweep', 'size');
     for (const node of this.root.querySelectorAll('[data-sweep]')) node.hidden = node.dataset.sweep !== sweep;
     const type = this.benchType;
     this.$('#bench-type-field').hidden = sweep === 'density';
@@ -400,7 +400,16 @@ export class Benchmark {
   // ---------------------------------------------------------------- results
 
   chartOption(name) {
-    return this.root.querySelector(`input[name="${name}"]:checked`).value;
+    return this.radioValue(name, { 'chart-stat': 'median', 'chart-measure': 'time' }[name]);
+  }
+
+  /** Checked value of a radio group; if none is checked, checks and returns the fallback. */
+  radioValue(name, fallback) {
+    const checked = this.root.querySelector(`input[name="${name}"]:checked`);
+    if (checked) return checked.value;
+    const input = this.root.querySelector(`input[name="${name}"][value="${fallback}"]`);
+    if (input) input.checked = true;
+    return fallback;
   }
 
   seriesData() {
