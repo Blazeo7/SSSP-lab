@@ -1,0 +1,72 @@
+# CLAUDE.md
+
+This file guides Claude Code (claude.ai/code) when it works with code in this repository.
+
+Always read and follow the project rules (commits etc.): @rules.md
+
+## Project goal
+
+This is a school project (GAL) that demonstrates and compares Single-Source Shortest Path algorithms. The assignment is to verify a recent theoretical improvement over classic Dijkstra's time complexity. The comparison covers:
+
+- our own (best possible) binary heap,
+- library heaps (Boost binary and Fibonacci heap).
+
+The speedup claims must be evaluated critically.
+
+The application has two uses:
+
+1. **Step-by-step visualization** of an algorithm on a small graph.
+2. **Benchmarks** that compare (algorithm × priority queue) variants on generated graphs of growing size.
+
+Two algorithms are planned. Only Dijkstra is implemented so far. A C++20 backend serves a REST API to a separate UI. All backend code lives in namespace `sp` (the API layer is in `sp::api`).
+
+## Build & test
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build                                                      # all tests
+./build/backend/backend_tests --gtest_filter='DijkstraTest.LinearGraph'     # single test
+./build/backend/shortest_path_backend --port 8080                           # REST API at http://127.0.0.1:8080/api
+```
+
+- `FetchContent` fetches GoogleTest, cpp-httplib (HTTP server) and nlohmann/json on the first configure.
+- **Boost.Heap (header-only) must be installed on the system.** CMake has no `find_package` for it.
+- Everything in `backend/src` except `main.cpp` compiles into the static library `sp_core`. Both `shortest_path_backend` and `backend_tests` link against it.
+- Sources, headers and tests (`backend/tests/**/*.cpp`) are collected with `GLOB_RECURSE CONFIGURE_DEPENDS`, so new files are picked up automatically.
+- Use a Release build for benchmark numbers.
+- Warnings: `-Wall -Wextra -Wpedantic`. The build is currently warning-free; keep it that way.
+
+## Architecture
+
+See `backend/architecture.md` for the layer diagram (mermaid), the endpoints and the reasoning behind the design. Includes are rooted at `backend/include`.
+
+The layers are `api/` → `application/` → `domain/`. A layer never includes from a layer above it.
+
+- **api/**: `ApiServer` owns the services and controllers, sets CORS headers and the exception handler. `Router` maps each (method, path) to a controller action.
+  - Request path: Controllers (one per resource) → `XxxDto::fromJson` (shape and types, via `JsonReader`) → `RequestValidator` (ids, ranges, size `Limits`) → service → `Responses` (JSON mapping).
+  - Error handling: controllers only throw. `ValidationError` becomes 400 with a field path; other exceptions become 400 or 500 in `ApiServer`. No other middleware exists, and none is planned.
+- **application/**:
+  - `AlgorithmFactory`: `create()` returns an instance with `NullCommandSink` for benchmarks; `createTraced()` returns one with `VectorCommandSink` for simulations.
+  - `AlgorithmCatalog`: the registry of string ids and supported algorithm/queue combinations.
+  - `GraphGenerator`: random/grid/complete graphs, deterministic by seed.
+  - `SimulationService` and `BenchmarkService`. Benchmarks are serialized with a mutex so that concurrent requests do not distort timings.
+- **domain/**: `Graph`, algorithms, priority queues, command events. No I/O.
+
+Key design points that span several files:
+
+- **Simulation is stateless.** `POST /api/simulations` runs the whole algorithm and returns the full ordered step trace (one `DijkstraCommand` per `step()`) plus distances and predecessors. The UI handles playback and history (step, back, seek). Do not add server-side simulation sessions.
+- **JSON conventions:** keys are camelCase; ids are snake_case; an infinite distance and a missing predecessor (-1) are both `null`.
+- **Templates plus runtime polymorphism.** `Dijkstra<Q, Sink>` is a template over a priority queue `Q` and a command sink `Sink`, and it also implements the virtual `IAlgorithm` interface. The factory maps runtime enums to concrete instantiations.
+  - To add an algorithm: update `AlgorithmType`, `AlgorithmCatalog`, the factory switch, and the event mapping in `api/dto/Responses.cpp`.
+  - To add a queue: update `PriorityQueueType`, `AlgorithmCatalog` and the factory.
+- **The `PriorityQueue` concept** (`domain/priority_queue/PriorityQueueConcept.hpp`) is the contract every queue must satisfy: `Value`/`Handle` types, `push` returning a handle, `pop` returning a value, `decreaseKey(handle, priority)`, and `clear`.
+  - Dijkstra requires `Q::Value == QueueEntry`.
+  - `QueueEntryCompare` uses `>` so that Boost's max-heaps act as min-heaps.
+  - Queue wrappers keep their template definitions in `.tpp` files, which the `.hpp` includes at the bottom.
+- **Command sinks.** Dijkstra emits `DijkstraCommand` events (`SourceInitialized`, `VertexExtracted`, `EdgeExamined`, `EdgeRelaxed`/`EdgeNotRelaxed`, `VertexSettled`, `AlgorithmFinished`). `VectorCommandSink` appends to a vector that the caller owns, and that vector must outlive the algorithm. `NullCommandSink` has `enabled = false`, which `if constexpr` compiles away.
+- **Two ways to execute:**
+  - `step()`/`run()` drive a fine-grained state machine (`DijkstraPhase`). The simulation uses this path.
+  - `runFast()` resets state and runs a tight loop. Benchmarks use this path: one untimed warm-up run, then the timed repetitions.
+  - Both share `relax()` and `handles_`. Keep the two paths semantically equivalent. Benchmarks check that all variants produce the same distances (`matchesReference`).
+- **Graph** is an adjacency list. `add_edge` rejects negative or non-finite weights. Undirected graphs store both directions but count the edge once.
