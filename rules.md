@@ -17,4 +17,9 @@
     - `build`: CMake or dependencies
     - `chore`: anything else
   - Add a body only when the reason for the change isn't obvious from the subject.
-- Commit only when asked. Don't push unless asked.
+- Commit finished work without waiting to be asked. Don't push unless asked.
+
+## Branches
+
+- Every new feature gets its own branch off `main`, named `feat/<short-name>` (e.g. `feat/custom-binary-heap`). Create it before the first commit.
+- Merge into `main` only when asked.
