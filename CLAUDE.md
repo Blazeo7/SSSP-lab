@@ -37,6 +37,13 @@ ctest --test-dir build                                                      # al
 - Use a Release build for benchmark numbers.
 - Warnings: `-Wall -Wextra -Wpedantic`. The build is currently warning-free; keep it that way.
 
+## Frontend
+
+`frontend/` is a static UI: plain ES modules and hand-built SVG, with no build step and no npm dependencies (Node isn't installed). Serve it with `python3 -m http.server 5173 -d frontend`. It talks to the API at `http://127.0.0.1:8080/api` by default. See `frontend/README.md` for the module map.
+
+- It reads algorithms, queues and generator families from the backend catalog. A new algorithm needs only one frontend change: handle its step actions in `frontend/js/trace.js`.
+- Benchmarks send one request per sweep point, so the UI can show progress and stop a run.
+
 ## Architecture
 
 See `backend/architecture.md` for the layer diagram (mermaid), the endpoints and the reasoning behind the design. Includes are rooted at `backend/include`.
