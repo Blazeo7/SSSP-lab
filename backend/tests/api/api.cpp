@@ -69,7 +69,7 @@ TEST(RequestValidatorTest, BenchmarkDefaultsToAllVariants) {
   const Json body = Json::parse(R"({ "graph": { "type": "grid" }, "vertexCounts": [100] })");
   const auto config =
       sp::api::RequestValidator::validate(sp::api::BenchmarkRequestDto::fromJson(body));
-  EXPECT_EQ(config.variants.size(), 2u);
+  EXPECT_EQ(config.variants.size(), 3u);
   EXPECT_EQ(config.repetitions, 5);
 }
 
@@ -151,7 +151,7 @@ TEST_F(ApiServerTest, EndToEnd) {
                             "application/json");
   ASSERT_TRUE(benchmark);
   ASSERT_EQ(benchmark->status, 200);
-  EXPECT_EQ(Json::parse(benchmark->body)["measurements"].size(), 2u);
+  EXPECT_EQ(Json::parse(benchmark->body)["measurements"].size(), 3u);
 }
 
 TEST_F(ApiServerTest, ErrorsAreJson) {

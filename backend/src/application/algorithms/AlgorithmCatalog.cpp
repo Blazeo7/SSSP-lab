@@ -10,7 +10,9 @@ const std::vector<AvailableAlgorithm>& AlgorithmCatalog::algorithms() {
       {AlgorithmType::Dijkstra,
        "dijkstra",
        "Dijkstra",
-       {PriorityQueueType::BinaryHeap, PriorityQueueType::FibonacciHeap}},
+       {PriorityQueueType::BinaryHeap,
+        PriorityQueueType::FibonacciHeap,
+        PriorityQueueType::CustomBinaryHeap}},
   };
   return algorithms;
 }
@@ -19,6 +21,7 @@ const std::vector<AvailableQueue>& AlgorithmCatalog::queues() {
   static const std::vector<AvailableQueue> queues{
       {PriorityQueueType::BinaryHeap, "binary_heap", "Binary heap (Boost.Heap d_ary_heap<2>)"},
       {PriorityQueueType::FibonacciHeap, "fibonacci_heap", "Fibonacci heap (Boost.Heap)"},
+      {PriorityQueueType::CustomBinaryHeap, "custom_binary_heap", "Binary heap (custom, indexed)"},
   };
   return queues;
 }

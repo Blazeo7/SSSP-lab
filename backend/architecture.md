@@ -42,7 +42,7 @@ flowchart TD
 
     subgraph DOM["domain/"]
         Fac --> Alg["Dijkstra#lt;Q, Sink#gt;<br/>as IAlgorithm"]
-        Fac --> PQ{{"BoostBinaryHeap / BoostFibonacciHeap<br/>(PriorityQueue concept)"}}
+        Fac --> PQ{{"BoostBinaryHeap / BoostFibonacciHeap /<br/>CustomBinaryHeap<br/>(PriorityQueue concept)"}}
         Fac --> Sink{{"VectorCommandSink (trace) /<br/>NullCommandSink (benchmark)"}}
         PQ --> Alg
         Sink --> Alg

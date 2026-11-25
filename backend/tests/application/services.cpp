@@ -73,13 +73,14 @@ TEST(BenchmarkServiceTest, AllVariantsAgreeOnDistances) {
   config.graph.integer_weights = false;
   config.vertex_counts = {200, 1000};
   config.variants = {{sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::BinaryHeap},
-                     {sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::FibonacciHeap}};
+                     {sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::FibonacciHeap},
+                     {sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::CustomBinaryHeap}};
   config.repetitions = 3;
 
   sp::BenchmarkService service;
   const auto result = service.run(config);
 
-  ASSERT_EQ(result.measurements.size(), 4u);
+  ASSERT_EQ(result.measurements.size(), 6u);
   for (const auto& m : result.measurements) {
     EXPECT_TRUE(m.matches_reference);
     EXPECT_EQ(m.times_ms.size(), 3u);

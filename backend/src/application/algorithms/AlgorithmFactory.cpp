@@ -8,6 +8,7 @@
 #include "domain/commands/CommandSink.hpp"
 #include "domain/priority_queue/BoostBinaryHeap.hpp"
 #include "domain/priority_queue/BoostFibonacciHeap.hpp"
+#include "domain/priority_queue/CustomBinaryHeap.hpp"
 #include "domain/priority_queue/QueueEntry.hpp"
 
 namespace sp {
@@ -24,6 +25,11 @@ std::unique_ptr<IAlgorithm> createDijkstra(const AlgorithmConfig& config, Graph 
     }
     case PriorityQueueType::FibonacciHeap: {
       using Queue = BoostFibonacciHeap<QueueEntry, QueueEntryCompare>;
+      return std::make_unique<Dijkstra<Queue, Sink>>(std::move(graph), Queue{}, std::move(sink),
+                                                     config.source);
+    }
+    case PriorityQueueType::CustomBinaryHeap: {
+      using Queue = CustomBinaryHeap<QueueEntry, QueueEntryCompare>;
       return std::make_unique<Dijkstra<Queue, Sink>>(std::move(graph), Queue{}, std::move(sink),
                                                      config.source);
     }

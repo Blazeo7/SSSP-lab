@@ -6,6 +6,6 @@ enum class AlgorithmType {
   Dijkstra,
 };
 
-enum class PriorityQueueType { BinaryHeap, FibonacciHeap };
+enum class PriorityQueueType { BinaryHeap, FibonacciHeap, CustomBinaryHeap };
 
 }  // namespace sp
