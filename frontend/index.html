@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSSP lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22%2315233a%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/visualize">SSSP lab</a>
+    <nav class="tabs" aria-label="Views">
+      <a href="#/visualize" data-view="visualize">Visualize</a>
+      <a href="#/benchmark" data-view="benchmark">Benchmark</a>
+    </nav>
+    <div class="backend" id="backend" data-state="pending">
+      <details>
+        <summary><span class="backend-dot" aria-hidden="true"></span><span class="backend-text">Connecting…</span></summary>
+        <form class="backend-popover" id="backend-form">
+          <p id="backend-help"></p>
+          <label class="field">
+            <span>API address</span>
+            <input id="backend-url" type="url" spellcheck="false" autocomplete="off">
+          </label>
+          <button type="submit" class="primary">Connect</button>
+        </form>
+      </details>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================================================================ Visualize -->
+    <section id="view-visualize" class="view view-visualize" aria-label="Visualize">
+      <aside class="panel controls">
+        <fieldset>
+          <legend>Algorithm</legend>
+          <label class="field"><span>Algorithm</span><select id="vis-algorithm"></select></label>
+          <label class="field"><span>Priority queue</span><select id="vis-queue"></select></label>
+          <label class="field"><span>Source vertex</span><select id="vis-source"></select></label>
+          <p class="note">Dijkstra visits vertices in the same order with either queue, unless two keys tie. The queue changes the running time, not the result. Compare the timings in Benchmark.</p>
+        </fieldset>
+
+        <form id="gen-form" novalidate>
+          <fieldset>
+            <legend>Generate a graph</legend>
+            <label class="field"><span>Family</span><select id="gen-type"><option value="random">Random graph</option></select></label>
+            <p class="note" id="gen-description"></p>
+            <div class="pair">
+              <label class="field"><span>Vertices</span><input id="gen-n" type="number" min="1" max="150" value="12"></label>
+              <label class="field" id="gen-degree-field"><span>Average degree</span><input id="gen-degree" type="number" min="0" step="0.5" value="2"></label>
+            </div>
+            <div class="pair">
+              <label class="field"><span>Min weight</span><input id="gen-min" type="number" min="0" value="1"></label>
+              <label class="field"><span>Max weight</span><input id="gen-max" type="number" min="0" value="20"></label>
+            </div>
+            <div class="field">
+              <label for="gen-seed">Seed</label>
+              <div class="inline">
+                <input id="gen-seed" type="number" value="42">
+                <button type="button" id="gen-reseed">Shuffle</button>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="primary" id="gen-submit">Generate graph</button>
+              <button type="button" id="gen-example">Load example</button>
+            </div>
+          </fieldset>
+        </form>
+      </aside>
+
+      <div class="stage">
+        <div class="toolbar">
+          <div class="segmented" role="group" aria-label="Editing tool">
+            <button type="button" data-tool="move" title="Move (V)">Move</button>
+            <button type="button" data-tool="vertex" title="Add vertex (A)">Add vertex</button>
+            <button type="button" data-tool="edge" title="Add edge (E)">Add edge</button>
+            <button type="button" data-tool="delete" title="Delete (D)">Delete</button>
+          </div>
+          <label class="check"><input type="checkbox" id="graph-directed" checked> Directed</label>
+          <span class="graph-stats" id="graph-stats"></span>
+          <span class="spacer"></span>
+          <button type="button" id="graph-relayout">Rearrange</button>
+          <button type="button" id="graph-clear">Clear</button>
+        </div>
+
+        <div class="canvas-wrap" data-tool="move">
+          <svg id="graph-svg" aria-label="Graph"></svg>
+          <input class="weight-editor" type="text" inputmode="decimal" aria-label="Edge weight" hidden>
+          <div class="canvas-empty" id="canvas-empty" hidden>
+            <p>The graph is empty.</p>
+            <p>Pick <b>Add vertex</b> and click here, or generate a graph on the left.</p>
+          </div>
+          <p class="canvas-hint" id="canvas-hint"></p>
+        </div>
+
+        <ul class="state-legend" aria-label="Legend">
+          <li><span class="lg-vertex"></span>Unvisited</li>
+          <li><span class="lg-vertex is-queued"></span>In queue</li>
+          <li><span class="lg-vertex is-current"></span>Being processed</li>
+          <li><span class="lg-vertex is-settled"></span>Settled</li>
+          <li><span class="lg-vertex is-source"></span>Source</li>
+          <li><span class="lg-edge is-tree"></span>Shortest-path tree</li>
+          <li><span class="lg-edge is-examined"></span>Examined edge</li>
+          <li><span class="lg-edge is-relaxed"></span>Relaxed edge</li>
+          <li><span class="lg-edge on-path"></span>Path to hovered vertex</li>
+        </ul>
+      </div>
+
+      <aside class="panel state">
+        <section class="pq-section">
+          <h2>Priority queue <span class="count" id="pq-count"></span></h2>
+          <p class="note">Sorted by key. The top entry is the next extract-min.</p>
+          <ol class="pq" id="pq-list"></ol>
+          <p class="pq-empty" id="pq-empty">Not started.</p>
+        </section>
+        <section class="dist-section">
+          <h2>Distances</h2>
+          <div class="dist-scroll">
+            <table class="dist">
+              <thead><tr><th scope="col">Vertex</th><th scope="col">d</th><th scope="col">Pred.</th><th scope="col">State</th></tr></thead>
+              <tbody id="dist-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </aside>
+
+      <div class="player">
+        <div class="transport" role="group" aria-label="Playback">
+          <button type="button" id="play-first" title="First step (Home)" aria-label="First step"><svg viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="2" width="2" height="10"/><path d="M13 2v10L4 7z"/></svg></button>
+          <button type="button" id="play-back" title="Previous step (←)" aria-label="Previous step"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M11 2v10L3 7z"/></svg></button>
+          <button type="button" id="play-toggle" class="primary" title="Play or pause (Space)">Play</button>
+          <button type="button" id="play-forward" title="Next step (→)" aria-label="Next step"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2v10l8-5z"/></svg></button>
+          <button type="button" id="play-last" title="Last step (End)" aria-label="Last step"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 2v10l9-5z"/><rect x="11" y="2" width="2" height="10"/></svg></button>
+        </div>
+        <div class="scrubber">
+          <input type="range" id="step-range" min="0" max="0" value="0" aria-label="Step">
+          <span class="step-count">Step <b id="step-pos">0</b> of <span id="step-total">0</span></span>
+        </div>
+        <label class="speed">
+          <span>Speed</span>
+          <select id="play-speed">
+            <option value="1">1 step/s</option>
+            <option value="2">2 steps/s</option>
+            <option value="4" selected>4 steps/s</option>
+            <option value="10">10 steps/s</option>
+            <option value="30">30 steps/s</option>
+          </select>
+        </label>
+        <p class="narration" id="narration" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- ================================================================ Benchmark -->
+    <section id="view-benchmark" class="view view-benchmark" aria-label="Benchmark" hidden>
+      <aside class="panel controls">
+        <form id="bench-form" novalidate>
+          <fieldset>
+            <legend>What to vary</legend>
+            <div class="segmented" role="radiogroup" aria-label="Sweep">
+              <label><input type="radio" name="sweep" value="size" checked><span>Graph size</span></label>
+              <label><input type="radio" name="sweep" value="density"><span>Density</span></label>
+            </div>
+
+            <div data-sweep="size">
+              <div class="pair">
+                <label class="field"><span>From n</span><input id="size-from" type="number" min="1" value="10000"></label>
+                <label class="field"><span>To n</span><input id="size-to" type="number" min="1" value="1000000"></label>
+              </div>
+              <div class="pair">
+                <label class="field"><span>Points</span><input id="size-points" type="number" min="1" max="20" value="6"></label>
+                <label class="field"><span>Spacing</span>
+                  <select id="size-spacing"><option value="log" selected>Geometric</option><option value="linear">Even</option></select>
+                </label>
+              </div>
+              <label class="field" id="size-degree-field"><span>Average degree</span><input id="size-degree" type="number" min="0" step="0.5" value="8"></label>
+            </div>
+
+            <div data-sweep="density" hidden>
+              <label class="field"><span>Vertices (n)</span><input id="density-n" type="number" min="1" value="100000"></label>
+              <div class="pair">
+                <label class="field"><span>From degree</span><input id="density-from" type="number" min="0" step="0.5" value="2"></label>
+                <label class="field"><span>To degree</span><input id="density-to" type="number" min="0" step="0.5" value="64"></label>
+              </div>
+              <label class="field"><span>Points</span><input id="density-points" type="number" min="1" max="20" value="8"></label>
+              <p class="note">Density sweeps use random graphs, the only family whose density can be set.</p>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Graph</legend>
+            <label class="field" id="bench-type-field"><span>Family</span><select id="bench-type"><option value="random">Random graph</option></select></label>
+            <div class="pair">
+              <label class="field"><span>Min weight</span><input id="bench-min" type="number" min="0" value="1"></label>
+              <label class="field"><span>Max weight</span><input id="bench-max" type="number" min="0" value="100"></label>
+            </div>
+            <label class="check"><input type="checkbox" id="bench-integer" checked> Integer weights</label>
+            <label class="check"><input type="checkbox" id="bench-directed" checked> Directed</label>
+            <label class="check"><input type="checkbox" id="bench-connected" checked> Every vertex reachable from 0</label>
+            <div class="field">
+              <label for="bench-seed">Seed</label>
+              <div class="inline">
+                <input id="bench-seed" type="number" value="42">
+                <button type="button" id="bench-reseed">Shuffle</button>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Variants</legend>
+            <div id="bench-variants" class="variants"><p class="note">Waiting for the backend…</p></div>
+            <label class="field"><span>Timed repetitions per point</span><input id="bench-reps" type="number" min="1" max="50" value="5"></label>
+            <p class="note">Each point also gets one untimed warm-up run.</p>
+          </fieldset>
+
+          <p class="plan" id="bench-plan" aria-live="polite"></p>
+          <div class="actions">
+            <button type="submit" class="primary" id="bench-run">Run benchmark</button>
+            <button type="button" id="bench-stop" hidden>Stop</button>
+          </div>
+          <div class="progress" id="bench-progress" hidden>
+            <div class="bar"><span></span></div>
+            <p aria-live="polite"></p>
+          </div>
+        </form>
+      </aside>
+
+      <div class="bench-main">
+        <p class="error-banner" id="bench-error" role="alert" hidden></p>
+
+        <section class="card chart-card">
+          <div class="chart-head">
+            <h2>Running time</h2>
+            <div class="chart-controls">
+              <label class="field inline-field"><span>Statistic</span>
+                <select id="chart-stat"><option value="median" selected>Median</option><option value="mean">Mean</option><option value="min">Minimum</option></select>
+              </label>
+              <label class="field inline-field"><span>Show</span>
+                <select id="chart-measure">
+                  <option value="time" selected>Time</option>
+                  <option value="perEdge">Time per edge</option>
+                  <option value="normalized">Time / (m + n log n)</option>
+                </select>
+              </label>
+              <label class="check"><input type="checkbox" id="chart-xlog" checked> Log x</label>
+              <label class="check"><input type="checkbox" id="chart-ylog"> Log y</label>
+            </div>
+          </div>
+          <ul class="chart-legend" id="chart-legend"></ul>
+          <div class="chart" id="chart" hidden></div>
+          <div class="chart-empty" id="chart-empty">
+            <p>No measurements yet.</p>
+            <p>Choose a sweep on the left and run it. Each point is timed separately, so the plot fills in as results arrive.</p>
+          </div>
+          <p class="note chart-note">Whiskers show the fastest and slowest repetition. Divide by m + n log n to check the O(m + n log n) bound: a flat line means the bound describes the growth; a rising line means something else dominates (cache misses, for example).</p>
+        </section>
+
+        <section class="card findings" id="bench-findings" hidden></section>
+
+        <section class="card table-card">
+          <div class="table-head">
+            <h2>Measurements</h2>
+            <div class="actions">
+              <button type="button" id="export-csv" disabled>Download CSV</button>
+              <button type="button" id="export-json" disabled>Download JSON</button>
+            </div>
+          </div>
+          <div class="table-scroll"><table class="data" id="bench-table"></table></div>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
