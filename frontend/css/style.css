@@ -185,21 +185,12 @@ input:focus, select:focus { outline: none; border-color: var(--red); }
 }
 .tile:hover:not(:disabled) { border-color: var(--line-2); color: var(--text); }
 .tile:disabled { cursor: not-allowed; opacity: 0.5; }
-.tile[aria-checked="true"], .tile:has(input:checked) {
+.tile[aria-checked="true"], .tile[aria-pressed="true"], .tile:has(input:checked) {
   background: var(--red-soft); border-color: var(--red-line); color: var(--red);
 }
 .tile input { position: absolute; opacity: 0; pointer-events: none; }
 .tile:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: 2px; }
 
-.variant-tile { padding-top: 14px; }
-.variant-tile::before {
-  content: ""; position: absolute; top: -1px; left: 10px; right: 10px; height: 3px;
-  border-radius: 0 0 3px 3px; background: var(--series, var(--line-2)); opacity: 0.25;
-}
-.variant-tile[aria-pressed="true"] { border-color: var(--line-2); color: var(--text); background: var(--surface-3); }
-.variant-tile[aria-pressed="true"]::before { opacity: 1; }
-.variant-tile[aria-pressed="true"] .icon { color: var(--series); }
-.variant-tile[aria-pressed="false"] .tile-name { color: var(--text-3); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip-toggle { cursor: pointer; }
