@@ -1,15 +1,23 @@
-
 #pragma once
 
 #include <string>
 #include <vector>
 
+#include "domain/algorithms/AlgorithmType.hpp"
+
 namespace sp {
 
-struct AvailableAlgorithm {
+struct AvailableQueue {
+  PriorityQueueType type;
   std::string id;
   std::string name;
-  std::vector<std::string> supported_queues;
+};
+
+struct AvailableAlgorithm {
+  AlgorithmType type;
+  std::string id;
+  std::string name;
+  std::vector<PriorityQueueType> supported_queues;
 };
 
 }  // namespace sp
