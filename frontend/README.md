@@ -19,7 +19,7 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 
 **Visualize**: step through an algorithm on a small graph.
 
-- **Algorithm and queue**: pick them with the tiles in the dock. Tiles marked *soon* are planned but not yet in the backend catalog (the Duan et al. algorithm, our own binary heap). They become selectable once the backend lists them.
+- **Algorithm and queue**: pick them with the tiles in the dock. Tiles marked *soon* are planned but not yet in the backend catalog (the Duan et al. algorithm). They become selectable once the backend lists them.
 - **Editing tools**:
   - **Move** (V): drag vertices, pan and zoom. Click a vertex or an edge to open its action popover: *set as source*, *connect to…* and *delete* for a vertex; *edit weight* and *delete* for an edge. Double-clicking a vertex sets the source; double-clicking an edge edits its weight. Delete/Backspace removes the selection.
   - **Node** (A): click empty space to add a vertex.

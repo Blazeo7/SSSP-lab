@@ -19,14 +19,13 @@ export const ALGORITHM_META = {
 export const QUEUE_META = {
   binary_heap: { icon: 'heap', name: 'Binary', label: 'Binary', sub: 'Boost' },
   fibonacci_heap: { icon: 'fibonacci', name: 'Fibonacci', label: 'Fibonacci', sub: 'Boost' },
+  custom_binary_heap: { icon: 'cpu', name: 'Binary', label: 'Custom Binary', sub: 'Custom' },
 };
 // Planned but not yet in the backend; shown disabled until the catalog lists them.
 export const PLANNED_ALGORITHMS = [
   { id: 'duan', icon: 'bolt', name: 'Duan et al.', label: 'Duan', sub: 'O(M log<sup>2/3</sup> N)', soon: true },
 ];
-export const PLANNED_QUEUES = [
-  { id: 'custom_binary_heap', icon: 'cpu', name: 'Binary', label: 'Custom Binary', sub: 'Custom', soon: true },
-];
+export const PLANNED_QUEUES = [];
 const GENERATOR_META = {
   random: { icon: 'random', name: 'Random' },
   grid: { icon: 'grid', name: 'Grid' },
