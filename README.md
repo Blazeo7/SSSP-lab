@@ -1,1 +1,41 @@
-# Single-Source Shortest Paths
+# SSSP Lab
+
+Single-source shortest paths: step-by-step visualization and benchmarks.
+GAL school project that checks a recent claim of beating Dijkstra's time bound.
+
+- **Algorithms:** Dijkstra (Duan et al. planned)
+- **Priority queues:** our own indexed binary heap, Boost binary heap, Boost Fibonacci heap
+
+## Run
+
+Needs CMake, a C++20 compiler, Boost.Heap (header-only, system install) and Python 3.
+GoogleTest, cpp-httplib and nlohmann/json are fetched on the first configure.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build                                  # tests
+
+./build/backend/shortest_path_backend --port 8080       # REST API at http://127.0.0.1:8080/api
+python3 -m http.server 5173 -d frontend                 # UI at http://127.0.0.1:5173
+```
+
+## Visualize
+
+Step through an algorithm on a small graph. Draw or generate the graph, pick the algorithm and queue,
+then play, step or seek. The queue contents, distances and predecessors update at each step.
+
+![Visualize](docs/screenshots/visualize.png)
+
+## Benchmark
+
+Time every (algorithm × queue) variant on generated graphs of growing size or density.
+Shows a chart, the fitted growth exponent, a comparison at the largest size and a table of measurements.
+All variants are checked against the same distances. Results export to CSV or JSON.
+
+![Benchmark](docs/screenshots/benchmark.png)
+
+## More
+
+- [backend/architecture.md](backend/architecture.md): layers, endpoints, design
+- [frontend/README.md](frontend/README.md): UI controls and module map
