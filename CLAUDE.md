@@ -39,9 +39,11 @@ ctest --test-dir build                                                      # al
 
 ## Frontend
 
-`frontend/` is a static UI: plain ES modules and hand-built SVG, with no build step and no npm dependencies (Node isn't installed). Serve it with `python3 -m http.server 5173 -d frontend`. It talks to the API at `http://127.0.0.1:8080/api` by default. See `frontend/README.md` for the module map.
+`frontend/` is a static UI: plain ES modules with no build step and no npm (Node isn't installed). The graph is drawn with Cytoscape.js, vendored in `frontend/vendor/`; the benchmark chart is hand-built SVG. Serve it with `python3 -m http.server 5173 -d frontend`. It talks to the API at `http://127.0.0.1:8080/api` by default. See `frontend/README.md` for the module map.
 
-- It reads algorithms, queues and generator families from the backend catalog. A new algorithm needs only one frontend change: handle its step actions in `frontend/js/trace.js`.
+- **Look**: dark black/red theme by default, with a light theme switch. All colours are CSS variables, and the Cytoscape stylesheet is built from them. The UI is terse and icon-led; keep explanatory text out of it.
+- **Catalog-driven**: algorithms, queues and generator families come from the backend catalog. Icons and short labels live in `ALGORITHM_META` / `QUEUE_META` in `frontend/js/visualizer.js`. Planned but missing entries (`PLANNED_*`) show as disabled "soon" tiles. A new algorithm also needs its step actions handled in `frontend/js/trace.js`.
+- **Debugging**: `?debug` in the URL exposes the controllers as `window.sp`.
 - Benchmarks send one request per sweep point, so the UI can show progress and stop a run.
 
 ## Architecture
