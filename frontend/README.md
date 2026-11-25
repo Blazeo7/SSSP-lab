@@ -23,21 +23,24 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 - **Editing tools**:
   - **Move** (V): drag vertices, pan and zoom. Click a vertex or an edge to open its action popover: *set as source*, *connect to…* and *delete* for a vertex; *edit weight* and *delete* for an edge. Double-clicking a vertex sets the source; double-clicking an edge edits its weight. Delete/Backspace removes the selection.
   - **Node** (A): click empty space to add a vertex.
-  - **Link** (E): drag from one vertex to another, or click one and then the other, then type the weight. Releasing on empty space creates a new vertex there.
+  - **Link** (E): drag from one vertex to another, or click one and then the other, then type the weight. Releasing on empty space creates a new vertex there. A right-click cancels the link, even mid-drag.
   - **Delete** (D): click a vertex or an edge.
 - **Canvas toolbar** (top left):
   - Directed/undirected toggle. Switching to undirected merges u→v and v→u into one edge with the smaller weight.
-  - Rearrange (Cytoscape CoSE layout), fit to view, and clear.
+  - Rearrange (Cytoscape CoSE layout), fit to view, clear (eraser), undo and redo.
+- **Undo/redo**: Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on macOS), or the toolbar arrows. Every edit is one step: add, delete, link, weight change, direction switch, drag, rearrange, generate and clear. Undo also restores the source vertex.
 - After every edit the backend re-runs the simulation (`POST /api/simulations`). The UI keeps your position in the trace.
 - **HUD** (toggle at top right): the priority queue, sorted by key, and the distance/predecessor table. Hover a row or a vertex to highlight its current shortest path. Double-click a row to make that vertex the source.
-- **Playback**: Play/Pause (Space), step (← / →), first/last (Home / End), the scrubber, and the speed (1×–30× steps per second). Each step is shown as a tag (Init, Extract, Examine, Relax, Skip, Settle, Done) and one line of detail.
+- **Playback**: Play/Pause (Space), step (← / →), first/last (Home / End), the scrubber, and the speed (×1, ×2, ×4, ×8 steps per second). Each step is shown as a tag (Init, Extract, Examine, Relax, Skip, Settle, Done) and one line of detail.
 
 **Benchmark**: compare (algorithm × queue) variants.
 
-- **Sweep**: either **Size** (n at a fixed average degree, any graph family) or **Density** (average degree at a fixed n, random graphs only).
+- **Sweep**: either **Size** (N at a fixed average degree, any graph family) or **Density** (average degree at a fixed N, random graphs only). N is always the number of vertices and M the number of edges.
+- **Variants**: pick algorithms (2 tiles) and heaps (3 tiles); every supported pair of the selection is timed. Weights are one 1–100 range slider and repetitions a 1–10 slider. The Run button stays pinned at the bottom of the panel.
 - Each sweep point is its own `POST /api/benchmarks` request, so the plot fills in as results arrive and **Stop** cancels the remaining points.
-- The chart shows the median, mean or minimum as ms, ns per edge, or ns per (m + n log₂ n). If the last of these stays flat, the O(m + n log n) bound explains the growth. The legend shows each variant's fitted log–log slope.
+- The chart shows the median, mean or minimum as ms, ns per edge (M), or ns per (M + N log₂ N). If the last of these stays flat, the O(M + N log N) bound explains the growth. The legend shows each variant's fitted log–log slope.
 - The verdict card compares the variants at the largest common point. It flags overlapping min–max ranges and distance mismatches against the reference variant.
+- **Measurements table**: one shaded headline per graph (N, M and deg, each with a tooltip), then one row per variant, named algorithm + heap (e.g. *Dijkstra Binary*), in alternating shades.
 - Results can be downloaded as CSV or JSON.
 
 ## Code
@@ -47,7 +50,8 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 | `js/main.js` | Routing between views (`#/visualize`, `#/benchmark`), theme switch, backend connection |
 | `js/api.js` | Fetch wrapper; turns the backend error JSON into `ApiError` |
 | `js/icons.js` | Inline SVG icon set; `data-icon="name"` elements are filled at start-up |
-| `js/graph-model.js` | Editable graph (vertices with positions, edges); emits `structure` / `position` changes |
+| `js/graph-model.js` | Editable graph (vertices with positions, edges) with undo/redo history; emits `structure` / `position` changes |
+| `js/sliders.js` | Range sliders: single value with a live readout, and the two-handle min–max pair |
 | `js/layout.js` | Initial grid, circle and force layouts (the backend returns no coordinates) |
 | `js/graph-canvas.js` | Cytoscape rendering and stylesheet (built from CSS variables), editing tools, action popover, weight editor |
 | `js/trace.js` | Replays the step trace into a state (distances, predecessors, queue, settled vertices) and describes each step |
