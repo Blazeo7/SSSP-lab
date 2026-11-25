@@ -1,62 +1,63 @@
+#include "application/algorithms/AlgorithmFactory.hpp"
+
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
-#include "application/algorithms/AlgorithmConfig.hpp"
-#include "application/algorithms/AlgorithmFactory.hpp"
-#include "domain/algorithms/AlgorithmType.hpp"
 #include "domain/algorithms/dijkstra/Dijkstra.hpp"
 #include "domain/commands/CommandSink.hpp"
-#include "domain/graph/Graph.hpp"
 #include "domain/priority_queue/BoostBinaryHeap.hpp"
 #include "domain/priority_queue/BoostFibonacciHeap.hpp"
 #include "domain/priority_queue/QueueEntry.hpp"
 
 namespace sp {
 
-std::unique_ptr<IAlgorithm> AlgorithmFactory::create(const AlgorithmConfig& config) {
-  Graph graph = buildGraph(config.graph);
+namespace {
 
-  switch (config.algorithm) {
-    case AlgorithmType::Dijkstra:
-      return createDijkstra(config, std::move(graph));
-
-    default:
-      throw std::invalid_argument("Unsupported algorithm");
-  }
-}
-
-Graph AlgorithmFactory::buildGraph(const GraphConfig& config) {
-  Graph graph(config.vertex_count, config.directed);
-
-  for (const auto& edge : config.edges) {
-    graph.add_edge(edge.from, edge.to, edge.weight);
-  }
-
-  return graph;
-}
-
-std::unique_ptr<IAlgorithm> AlgorithmFactory::createDijkstra(const AlgorithmConfig& config,
-                                                             Graph graph) {
+template <typename Sink>
+std::unique_ptr<IAlgorithm> createDijkstra(const AlgorithmConfig& config, Graph graph, Sink sink) {
   switch (config.queue) {
     case PriorityQueueType::BinaryHeap: {
       using Queue = BoostBinaryHeap<QueueEntry, QueueEntryCompare>;
-      using Algorithm = Dijkstra<Queue, NullCommandSink>;
-
-      return std::make_unique<Algorithm>(std::move(graph), Queue{}, NullCommandSink{},
-                                         config.source);
+      return std::make_unique<Dijkstra<Queue, Sink>>(std::move(graph), Queue{}, std::move(sink),
+                                                     config.source);
     }
-
     case PriorityQueueType::FibonacciHeap: {
       using Queue = BoostFibonacciHeap<QueueEntry, QueueEntryCompare>;
-      using Algorithm = Dijkstra<Queue, NullCommandSink>;
-
-      return std::make_unique<Algorithm>(std::move(graph), Queue{}, NullCommandSink{},
-                                         config.source);
+      return std::make_unique<Dijkstra<Queue, Sink>>(std::move(graph), Queue{}, std::move(sink),
+                                                     config.source);
     }
-
-    default:
-      throw std::invalid_argument("Unsupported priority queue");
   }
+  throw std::invalid_argument("Unsupported priority queue");
+}
+
+template <typename Sink>
+std::unique_ptr<IAlgorithm> createAlgorithm(const AlgorithmConfig& config, Graph graph, Sink sink) {
+  switch (config.algorithm) {
+    case AlgorithmType::Dijkstra:
+      return createDijkstra(config, std::move(graph), std::move(sink));
+  }
+  throw std::invalid_argument("Unsupported algorithm");
+}
+
+}  // namespace
+
+Graph buildGraph(const GraphConfig& config) {
+  Graph graph(config.vertex_count, config.directed);
+  for (const auto& edge : config.edges) {
+    graph.add_edge(edge.from, edge.to, edge.weight);
+  }
+  return graph;
+}
+
+std::unique_ptr<IAlgorithm> AlgorithmFactory::create(const AlgorithmConfig& config, Graph graph) {
+  return createAlgorithm(config, std::move(graph), NullCommandSink{});
+}
+
+std::unique_ptr<IAlgorithm> AlgorithmFactory::createTraced(const AlgorithmConfig& config,
+                                                           Graph graph,
+                                                           std::vector<DijkstraCommand>& trace) {
+  return createAlgorithm(config, std::move(graph), VectorCommandSink{trace});
 }
 
 }  // namespace sp

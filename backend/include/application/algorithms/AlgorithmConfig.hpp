@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "domain/algorithms/AlgorithmType.hpp"
+#include "domain/graph/Graph.hpp"
 
 namespace sp {
 
@@ -12,20 +13,22 @@ struct EdgeConfig {
   double weight;
 };
 
+// Plain edge-list description of a graph (what the client sends / what generators produce).
 struct GraphConfig {
-  int vertex_count;
+  int vertex_count{0};
   bool directed{true};
   std::vector<EdgeConfig> edges;
 };
 
+// Which algorithm to run, on which queue, from which source. The graph is passed separately
+// so that one generated graph can be reused for several configurations (benchmarks).
 struct AlgorithmConfig {
   AlgorithmType algorithm;
   PriorityQueueType queue;
-  GraphConfig graph;
-
-  int source;
+  int source{0};
 };
 
-enum class ExecutionMode { Interactive, Benchmark };
+// Builds the adjacency-list graph. Throws std::invalid_argument / std::out_of_range on bad input.
+Graph buildGraph(const GraphConfig& config);
 
 }  // namespace sp
