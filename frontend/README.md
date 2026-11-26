@@ -35,7 +35,7 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 
 **Benchmark**: compare (algorithm × queue) variants.
 
-- **Sweep**: either **Size** (N at a fixed average degree, any graph family) or **Density** (average degree at a fixed N, random graphs only), timed at **Steps** values between *from* and *to*. N is always the number of vertices and M the number of edges. Every parameter has a tooltip.
+- **Sweep**: either **Size** (N at a fixed average degree, any graph family) or **Density** (average degree at a fixed N, random graphs only), timed at **Steps** (slider, 1–20) values between *from* and *to*; Size spacing is **Geometric** (equal ratios) or **Even** (equal gaps). N is always the number of vertices and M the number of edges. Every parameter has a tooltip.
 - **Graph toggles**: Integer/Float weights, Directed/Undirected edges, Reachable/Unreachable from vertex 0. Each shows its current value; click to switch.
 - **Variants**: pick algorithms (2 tiles) and heaps (3 tiles); every supported pair of the selection is timed. Weights are one 1–100 range slider and repetitions a 1–10 slider. The Run button stays pinned at the bottom of the panel.
 - Each step is its own `POST /api/benchmarks` request, so the plot fills in as results arrive and **Stop** cancels the remaining steps.
@@ -57,7 +57,7 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 | `js/graph-canvas.js` | Cytoscape rendering and stylesheet (built from CSS variables), editing tools, action popover, weight editor |
 | `js/trace.js` | Replays the step trace into a state (distances, predecessors, queue, settled vertices) and describes each step |
 | `js/visualizer.js` | Visualize view controller: tiles, generator, playback, HUD. Holds the display metadata for algorithms and queues (`ALGORITHM_META`, `QUEUE_META`, `PLANNED_*`) |
-| `js/line-chart.js` | SVG line chart with whiskers, direct labels and a crosshair tooltip |
+| `js/line-chart.js` | SVG line chart with whiskers, direct labels, a crosshair tooltip and hover highlight of the nearest line |
 | `js/benchmark.js` | Benchmark view controller: sweep planning, running, verdict, table, export |
 
 **New algorithm or queue in the backend**: it appears automatically from the catalog. To give it a proper icon and short label, add an entry to `ALGORITHM_META` or `QUEUE_META`. A new algorithm also needs its step actions handled in `trace.js`. Remove its `PLANNED_*` placeholder once it's real.
