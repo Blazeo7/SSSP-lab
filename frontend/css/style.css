@@ -312,6 +312,10 @@ input:focus, select:focus { outline: none; border-color: var(--red); }
 .tool:hover { color: var(--text); }
 .tool[aria-pressed="true"] { color: var(--red); background: var(--red-soft); border-color: var(--red-line); }
 
+.grid-2 .field-wide { grid-column: 1 / -1; }
+.tile-row { flex-direction: row; justify-content: center; gap: 8px; padding: 9px 8px; }
+.tile.tile-row .icon { margin: 0; }
+
 .gen-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .field-seed, .gen-actions, .gen-form .field-wide { grid-column: 1 / -1; }
 .gen-actions { display: flex; gap: 8px; margin-top: 4px; }

@@ -31,6 +31,8 @@ const PATHS = {
   wave: '<path d="M2 12c2.5-6 5.5-6 8 0s5.5 6 8 0c.9-2.1 2-3.4 4-4"/>',
   unreachable: '<circle cx="12" cy="4.5" r="2.5"/><circle cx="5" cy="19.5" r="2.5"/><circle cx="19" cy="19.5" r="2.5"/><path d="M11 6.8 6.2 17.2M13 6.8l1.4 3M16.4 14.2l1.4 3"/>',
   swap: '<path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/>',
+  'spacing-linear': '<path d="M2 18h20"/><path d="M3 14v8M8.5 14v8M14 14v8M19.5 14v8"/><path d="M3 10 19.5 4"/>',
+  'spacing-log': '<path d="M2 18h20"/><path d="M3 14v8M4.5 14v8M7 14v8M11.5 14v8M20 14v8"/><path d="M3 10c7 0 12-1.5 17-7"/>',
   arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
   random: '<circle cx="5" cy="7" r="2"/><circle cx="17" cy="5" r="2"/><circle cx="19" cy="17" r="2"/><circle cx="8" cy="18" r="2"/><circle cx="12" cy="11" r="2"/><path d="m6.7 8.3 3.6 1.6M14 10l3-3.4M13.6 12.4l3.8 3.4M10.6 12.6 8.9 16.2"/>',

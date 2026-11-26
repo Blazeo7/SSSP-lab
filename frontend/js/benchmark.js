@@ -253,7 +253,7 @@ export class Benchmark {
       if (!(count >= 1 && count <= LIMITS.maxPoints)) errors.push(`Use 1 to ${LIMITS.maxPoints} steps.`);
       if (type === 'random' && !(degree >= 0)) errors.push('Average degree must be non-negative.');
       if (!errors.length) {
-        points = spread(from, to, count, $('#size-spacing').value, true).map((n) => ({ x: n, n, degree }));
+        points = spread(from, to, count, this.radioValue('spacing', 'log'), true).map((n) => ({ x: n, n, degree }));
       }
     } else {
       const n = value('#density-n');

@@ -181,15 +181,22 @@
               <div data-sweep="size" class="grid-2">
                 <label class="field" title="Vertices N of the smallest graph"><span class="label">N from</span><input id="size-from" type="number" min="1" value="10000"></label>
                 <label class="field" title="Vertices N of the largest graph"><span class="label">N to</span><input id="size-to" type="number" min="1" value="1000000"></label>
-                <label class="field" title="How many graph sizes from N from to N to are timed"><span class="label">Steps</span><input id="size-points" type="number" min="1" max="20" value="6"></label>
-                <label class="field" title="Geometric: equal ratios between steps. Even: equal gaps"><span class="label">Spacing</span>
-                  <select id="size-spacing"><option value="log" selected>Geometric</option><option value="linear">Even</option></select>
-                </label>
+                <div class="field field-wide" title="How many graph sizes from N from to N to are timed">
+                  <span class="label">Steps <output class="range-out" id="size-points-out">6</output></span>
+                  <input id="size-points" type="range" min="1" max="20" value="6" data-out="size-points-out" aria-label="Steps">
+                </div>
+                <div class="tiles tiles-2 field-wide" role="radiogroup" aria-label="Spacing">
+                  <label class="tile tile-row" title="Geometric: each step multiplies N by the same factor"><input type="radio" name="spacing" value="log" checked><span data-icon="spacing-log"></span><span class="tile-name">Geometric</span></label>
+                  <label class="tile tile-row" title="Even: each step adds the same number of vertices"><input type="radio" name="spacing" value="linear"><span data-icon="spacing-linear"></span><span class="tile-name">Even</span></label>
+                </div>
                 <label class="field" id="size-degree-field" title="Average out-degree M / N"><span class="label">Degree</span><input id="size-degree" type="number" min="0" step="0.5" value="8"></label>
               </div>
               <div data-sweep="density" class="grid-2" hidden>
                 <label class="field" title="Vertices N, the same for every step"><span class="label">N</span><input id="density-n" type="number" min="1" value="100000"></label>
-                <label class="field" title="How many degrees from Deg from to Deg to are timed"><span class="label">Steps</span><input id="density-points" type="number" min="1" max="20" value="8"></label>
+                <div class="field field-wide" title="How many degrees from Deg from to Deg to are timed">
+                  <span class="label">Steps <output class="range-out" id="density-points-out">8</output></span>
+                  <input id="density-points" type="range" min="1" max="20" value="8" data-out="density-points-out" aria-label="Steps">
+                </div>
                 <label class="field" title="Lowest average out-degree M / N"><span class="label">Deg from</span><input id="density-from" type="number" min="0" step="0.5" value="2"></label>
                 <label class="field" title="Highest average out-degree M / N"><span class="label">Deg to</span><input id="density-to" type="number" min="0" step="0.5" value="64"></label>
               </div>
