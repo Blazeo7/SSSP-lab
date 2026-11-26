@@ -61,7 +61,7 @@ The layers are `api/` → `application/` → `domain/`. A layer never includes f
   - `AlgorithmCatalog`: the registry of string ids and supported algorithm/queue combinations.
   - `GraphGenerator`: random/grid/complete graphs, deterministic by seed.
   - `SimulationService` and `BenchmarkService`. Benchmarks are serialized with a mutex so that concurrent requests do not distort timings.
-  - Benchmark repetitions run in parallel. `splitIterations` gives each worker a contiguous range of repetitions. Each worker is pinned to its own physical core (`CpuTopology`; the core of CPU 0 is left free) and has its own instance over a shared `std::shared_ptr<const Graph>`. Workers write times into the shared array at their iteration indices. The optional `threads` request field sets the worker count; `1` is sequential.
+  - Benchmark repetitions run in parallel. `splitIterations` gives each worker a contiguous range of repetitions. Each worker is pinned to its own physical core (`CpuTopology`; the core of CPU 0 is left free) and has its own instance over a shared `std::shared_ptr<const Graph>`. Workers write times into the shared array at their iteration indices. The optional `threads` request field sets the worker count: the default 1 is sequential and 0 means all cores. Parallel runs inflate timings unevenly (shared L3 and memory bandwidth), so they are only for previews.
 - **domain/**: `Graph`, algorithms, priority queues, command events. No I/O.
 
 Key design points that span several files:

@@ -21,7 +21,8 @@ struct BenchmarkConfig {
   std::vector<BenchmarkVariant> variants;
   int repetitions{5};
   // Worker threads for the repetitions; 0 = one per available core (see benchmarkWorkerCpus).
-  int threads{0};
+  // Sequential by default: parallel workers share L3 and memory bandwidth, which inflates timings.
+  int threads{1};
 };
 
 struct BenchmarkMeasurement {

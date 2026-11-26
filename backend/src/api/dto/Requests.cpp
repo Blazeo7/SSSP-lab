@@ -56,7 +56,7 @@ BenchmarkRequestDto BenchmarkRequestDto::fromJson(const Json& body) {
   BenchmarkRequestDto dto;
   dto.graph = GeneratorDto::fromJson(json.object("graph"));
   dto.repetitions = json.optional<int>("repetitions", 5);
-  dto.threads = json.optional<int>("threads", 0);
+  dto.threads = json.optional<int>("threads", 1);
 
   const Json& counts = json.array("vertexCounts");
   for (std::size_t i = 0; i < counts.size(); ++i) {

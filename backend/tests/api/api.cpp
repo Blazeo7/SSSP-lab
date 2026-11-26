@@ -71,7 +71,7 @@ TEST(RequestValidatorTest, BenchmarkDefaultsToAllVariants) {
       sp::api::RequestValidator::validate(sp::api::BenchmarkRequestDto::fromJson(body));
   EXPECT_EQ(config.variants.size(), 3u);
   EXPECT_EQ(config.repetitions, 5);
-  EXPECT_EQ(config.threads, 0);
+  EXPECT_EQ(config.threads, 1);
 }
 
 TEST(RequestValidatorTest, BenchmarkRejectsNegativeThreads) {
