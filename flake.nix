@@ -49,6 +49,9 @@
               install -Dm755 backend/shortest_path_backend $out/bin/shortest_path_backend
               install -Dm755 backend/backend_tests $out/bin/backend_tests
             '';
+
+            # `nix run .#backend` would otherwise look for bin/<pname>.
+            meta.mainProgram = "shortest_path_backend";
           };
 
           frontend = pkgs.runCommand "shortest-path-frontend" { } ''
