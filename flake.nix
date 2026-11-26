@@ -7,6 +7,8 @@
     let
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+      backendPort = 8080;
+      frontendPort = 5173;
     in
     {
       packages = forAllSystems (pkgs:
@@ -59,13 +61,13 @@
           '';
 
           serveFrontend = pkgs.writeShellScriptBin "sssp-lab-frontend" ''
-            exec ${pkgs.python3}/bin/python3 -u -m http.server 5173 --bind 127.0.0.1 -d ${frontend}
+            exec ${pkgs.python3}/bin/python3 -u -m http.server ${builtins.toString frontendPort} --bind 0.0.0.0 -d ${frontend}
           '';
 
           processCompose = pkgs.writeText "process-compose.yaml" (builtins.toJSON {
             version = "0.5";
             processes = {
-              backend.command = "${backend}/bin/shortest_path_backend --port 8080";
+              backend.command = "${backend}/bin/shortest_path_backend --port ${builtins.toString backendPort}";
               frontend.command = "${serveFrontend}/bin/sssp-lab-frontend";
             };
           });
