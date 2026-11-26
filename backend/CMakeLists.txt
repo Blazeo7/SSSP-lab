@@ -27,6 +27,9 @@ FetchContent_Declare(
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest httplib json)
 
+# Benchmark repetitions run on pinned worker threads.
+find_package(Threads REQUIRED)
+
 function(sp_set_warnings target)
     if(MSVC)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
@@ -48,7 +51,7 @@ file(GLOB_RECURSE BACKEND_HEADERS CONFIGURE_DEPENDS
 
 add_library(sp_core STATIC ${BACKEND_SOURCES} ${BACKEND_HEADERS})
 target_include_directories(sp_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(sp_core PUBLIC httplib::httplib nlohmann_json::nlohmann_json)
+target_link_libraries(sp_core PUBLIC httplib::httplib nlohmann_json::nlohmann_json Threads::Threads)
 sp_set_warnings(sp_core)
 
 # --- Server executable -----------------------------------------------------
