@@ -35,6 +35,7 @@ ctest --test-dir build                                                      # al
 - Everything in `backend/src` except `main.cpp` compiles into the static library `sp_core`. Both `shortest_path_backend` and `backend_tests` link against it.
 - Sources, headers and tests (`backend/tests/**/*.cpp`) are collected with `GLOB_RECURSE CONFIGURE_DEPENDS`, so new files are picked up automatically.
 - Use a Release build for benchmark numbers.
+- The backend is Linux only (CPU pinning uses `sched_getaffinity`, `pthread_setaffinity_np` and `/sys` topology).
 - Warnings: `-Wall -Wextra -Wpedantic`. The build is currently warning-free; keep it that way.
 
 ## Frontend
@@ -60,6 +61,7 @@ The layers are `api/` → `application/` → `domain/`. A layer never includes f
   - `AlgorithmCatalog`: the registry of string ids and supported algorithm/queue combinations.
   - `GraphGenerator`: random/grid/complete graphs, deterministic by seed.
   - `SimulationService` and `BenchmarkService`. Benchmarks are serialized with a mutex so that concurrent requests do not distort timings.
+  - Benchmark repetitions run in parallel. `splitIterations` gives each worker a contiguous range of repetitions. Each worker is pinned to its own physical core (`CpuTopology`; the core of CPU 0 is left free) and has its own instance over a shared `std::shared_ptr<const Graph>`. Workers write times into the shared array at their iteration indices. The optional `threads` request field sets the worker count; `1` is sequential.
 - **domain/**: `Graph`, algorithms, priority queues, command events. No I/O.
 
 Key design points that span several files:
@@ -76,6 +78,6 @@ Key design points that span several files:
 - **Command sinks.** Dijkstra emits `DijkstraCommand` events (`SourceInitialized`, `VertexExtracted`, `EdgeExamined`, `EdgeRelaxed`/`EdgeNotRelaxed`, `VertexSettled`, `AlgorithmFinished`). `VectorCommandSink` appends to a vector that the caller owns, and that vector must outlive the algorithm. `NullCommandSink` has `enabled = false`, which `if constexpr` compiles away.
 - **Two ways to execute:**
   - `step()`/`run()` drive a fine-grained state machine (`DijkstraPhase`). The simulation uses this path.
-  - `runFast()` resets state and runs a tight loop. Benchmarks use this path: one untimed warm-up run, then the timed repetitions.
+  - `runFast()` resets state and runs a tight loop. Benchmarks use this path: each worker does one untimed warm-up run, then waits on a start latch, then runs its timed repetitions.
   - Both share `relax()` and `handles_`. Keep the two paths semantically equivalent. Benchmarks check that all variants produce the same distances (`matchesReference`).
 - **Graph** is an adjacency list. `add_edge` rejects negative or non-finite weights. Undirected graphs store both directions but count the edge once.
