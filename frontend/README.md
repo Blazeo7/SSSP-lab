@@ -11,7 +11,7 @@ python3 -m http.server 5173 -d frontend                  # UI at http://127.0.0.
 
 ES modules don't load from `file://`, so serve the folder over HTTP with any static server.
 
-The UI calls `http://127.0.0.1:8080/api` by default. To use another address, click the backend status at the bottom of the sidebar, or add `?api=http://host:port/api` to the URL. The address is stored in `localStorage`.
+The UI calls `http://127.0.0.1:8080/api` by default. To use another address, click the backend status in the top bar, or add `?api=http://host:port/api` to the URL. The address is stored in `localStorage`. The UI polls `GET /api/health` (every 5 s while online, 2 s while offline), so it notices a stopped backend and reconnects on its own when it comes back.
 
 The sun/moon button in the sidebar switches between the dark (default) and light themes. The choice is stored in `localStorage`.
 
@@ -25,8 +25,8 @@ The sun/moon button in the sidebar switches between the dark (default) and light
   - **Node** (A): click empty space to add a vertex.
   - **Link** (E): drag from one vertex to another, or click one and then the other, then type the weight. Releasing on empty space creates a new vertex there. A right-click cancels the link, even mid-drag.
   - **Delete** (D): click a vertex or an edge.
+- **Directed/Undirected** (below the tools): the toggle shows the current kind; click to switch. Switching to undirected merges u→v and v→u into one edge with the smaller weight.
 - **Canvas toolbar** (top left):
-  - Directed/undirected toggle. Switching to undirected merges u→v and v→u into one edge with the smaller weight.
   - Rearrange (Cytoscape CoSE layout), fit to view, clear (eraser), undo and redo.
 - **Undo/redo**: Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on macOS), or the toolbar arrows. Every edit is one step: add, delete, link, weight change, direction switch, drag, rearrange, generate and clear. Undo also restores the source vertex.
 - After every edit the backend re-runs the simulation (`POST /api/simulations`). The UI keeps your position in the trace.
@@ -35,9 +35,10 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 
 **Benchmark**: compare (algorithm × queue) variants.
 
-- **Sweep**: either **Size** (N at a fixed average degree, any graph family) or **Density** (average degree at a fixed N, random graphs only). N is always the number of vertices and M the number of edges.
+- **Sweep**: either **Size** (N at a fixed average degree, any graph family) or **Density** (average degree at a fixed N, random graphs only), timed at **Steps** values between *from* and *to*. N is always the number of vertices and M the number of edges. Every parameter has a tooltip.
+- **Graph toggles**: Integer/Float weights, Directed/Undirected edges, Reachable/Unreachable from vertex 0. Each shows its current value; click to switch.
 - **Variants**: pick algorithms (2 tiles) and heaps (3 tiles); every supported pair of the selection is timed. Weights are one 1–100 range slider and repetitions a 1–10 slider. The Run button stays pinned at the bottom of the panel.
-- Each sweep point is its own `POST /api/benchmarks` request, so the plot fills in as results arrive and **Stop** cancels the remaining points.
+- Each step is its own `POST /api/benchmarks` request, so the plot fills in as results arrive and **Stop** cancels the remaining steps.
 - The chart shows the median, mean or minimum as ms, ns per edge (M), or ns per (M + N log₂ N). If the last of these stays flat, the O(M + N log N) bound explains the growth. The legend shows each variant's fitted log–log slope.
 - The verdict card compares the variants at the largest common point. It flags overlapping min–max ranges and distance mismatches against the reference variant.
 - **Measurements table**: one shaded headline per graph (N, M and deg, each with a tooltip), then one row per variant, named algorithm + heap (e.g. *Dijkstra Binary*), in alternating shades.
