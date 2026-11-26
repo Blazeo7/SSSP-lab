@@ -7,6 +7,8 @@
     let
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+      backendPort = 8080;
+      frontendPort = 5173;
     in
     {
       packages = forAllSystems (pkgs:
@@ -49,22 +51,29 @@
               install -Dm755 backend/shortest_path_backend $out/bin/shortest_path_backend
               install -Dm755 backend/backend_tests $out/bin/backend_tests
             '';
+
+            # `nix run .#backend` would otherwise look for bin/<pname>.
+            meta.mainProgram = "shortest_path_backend";
           };
 
           frontend = pkgs.runCommand "shortest-path-frontend" { } ''
             cp -r ${./frontend} $out
           '';
 
+          serveFrontend = pkgs.writeShellScriptBin "sssp-lab-frontend" ''
+            exec ${pkgs.python3}/bin/python3 -u -m http.server ${builtins.toString frontendPort} --bind 0.0.0.0 -d ${frontend}
+          '';
+
           processCompose = pkgs.writeText "process-compose.yaml" (builtins.toJSON {
             version = "0.5";
             processes = {
-              backend.command = "${backend}/bin/shortest_path_backend --port 8080";
-              frontend.command = "${pkgs.python3}/bin/python3 -m http.server 5173 --bind 127.0.0.1 -d ${frontend}";
+              backend.command = "${backend}/bin/shortest_path_backend --port ${builtins.toString backendPort}";
+              frontend.command = "${serveFrontend}/bin/sssp-lab-frontend";
             };
           });
         in
         {
-          inherit backend frontend;
+          inherit backend frontend serveFrontend;
 
           # process-compose's own API server defaults to port 8080, which the backend uses.
           default = pkgs.writeShellScriptBin "sssp-lab" ''
@@ -81,6 +90,8 @@
         {
           default = { type = "app"; program = "${pkgs'.default}/bin/sssp-lab"; };
           test = { type = "app"; program = "${pkgs'.test}/bin/sssp-lab-test"; };
+          # The frontend package is plain static files, so `nix run .#frontend` needs a server.
+          frontend = { type = "app"; program = "${pkgs'.serveFrontend}/bin/sssp-lab-frontend"; };
         });
 
       devShells = forAllSystems (pkgs: {
