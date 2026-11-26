@@ -233,6 +233,7 @@
                 <span class="label">Repetitions <output class="range-out" id="bench-reps-out">5</output></span>
                 <input id="bench-reps" type="range" min="1" max="10" value="5" data-out="bench-reps-out" aria-label="Repetitions">
               </div>
+              <label class="swap swap-row" title="Sequential: one run at a time, for final numbers. Parallel: repetitions split across CPU cores; faster, but shared cache and memory bandwidth inflate timings unevenly. Click to switch"><input type="checkbox" id="bench-sequential" autocomplete="off" checked><span class="swap-on" data-icon="cpu"><span class="tile-name">Sequential</span></span><span class="swap-off" data-icon="bolt"><span class="tile-name">Parallel</span></span><span class="tile-sub">timing</span><span class="swap-badge" data-icon="swap"></span></label>
             </section>
 
             <div class="block run-block">

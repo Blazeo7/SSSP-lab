@@ -302,6 +302,7 @@ export class Benchmark {
       largest,
       errors,
       repetitions,
+      parallel: !$('#bench-sequential').checked,
       variants,
       graph: {
         type,
@@ -364,12 +365,13 @@ export class Benchmark {
             graph: { ...plan.graph, averageDegree: point.degree },
             vertexCounts: [point.n],
             repetitions: plan.repetitions,
+            threads: plan.parallel ? 0 : 1,
             variants: plan.variants.map(({ algorithm, queue }) => ({ algorithm, queue })),
           },
           this.controller.signal,
         );
         for (const m of response.measurements) {
-          this.results.rows.push({ ...m, x: point.x, degree: point.degree, key: `${m.algorithm}/${m.queue}` });
+          this.results.rows.push({ ...m, threads: response.threads, x: point.x, degree: point.degree, key: `${m.algorithm}/${m.queue}` });
         }
         completed++;
         this.renderResults();
@@ -538,6 +540,9 @@ export class Benchmark {
         chips.push('<span class="chip warn" title="The fastest variant\'s slowest run is slower than the runner-up\'s fastest run. Add repetitions.">ranges overlap</span>');
       }
     }
+    if (this.results.rows.some((r) => r.threads > 1)) {
+      chips.push('<span class="chip warn" title="Timed in parallel: shared cache and memory bandwidth inflate timings unevenly. Use Sequential for final numbers.">parallel</span>');
+    }
     const mismatches = this.results.rows.filter((r) => !r.matchesReference);
     chips.push(mismatches.length
       ? `<span class="chip bad" title="${mismatches.map((r) => `${r.queue} @ ${r.x}`).join(', ')}">${mismatches.length} distance mismatch${mismatches.length > 1 ? 'es' : ''}</span>`
@@ -604,9 +609,9 @@ export class Benchmark {
 
   exportCsv() {
     if (!this.results) return;
-    const header = ['algorithm', 'queue', 'averageDegree', 'vertexCount', 'edgeCount', 'medianMs', 'meanMs', 'minMs', 'maxMs', 'stddevMs', 'matchesReference', 'timesMs'];
+    const header = ['algorithm', 'queue', 'averageDegree', 'vertexCount', 'edgeCount', 'medianMs', 'meanMs', 'minMs', 'maxMs', 'stddevMs', 'matchesReference', 'threads', 'timesMs'];
     const lines = this.results.rows.map((r) =>
-      [r.algorithm, r.queue, r.degree, r.vertexCount, r.edgeCount, r.medianMs, r.meanMs, r.minMs, r.maxMs, r.stddevMs, r.matchesReference, `"${r.timesMs.join(';')}"`].join(','));
+      [r.algorithm, r.queue, r.degree, r.vertexCount, r.edgeCount, r.medianMs, r.meanMs, r.minMs, r.maxMs, r.stddevMs, r.matchesReference, r.threads, `"${r.timesMs.join(';')}"`].join(','));
     download('benchmark.csv', 'text/csv', [header.join(','), ...lines].join('\n'));
   }
 
@@ -617,6 +622,7 @@ export class Benchmark {
       sweep: plan.sweep,
       graph: plan.graph,
       repetitions: plan.repetitions,
+      parallel: plan.parallel,
       points: plan.points.map(({ n, degree }) => ({ vertexCount: n, averageDegree: degree })),
       variants: plan.variants.map(({ algorithm, queue }) => ({ algorithm, queue })),
     };
