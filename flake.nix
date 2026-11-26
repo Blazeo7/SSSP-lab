@@ -1,0 +1,93 @@
+{
+  description = "SSSP Lab: shortest-path visualization and benchmarks";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs = { self, nixpkgs }:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      packages = forAllSystems (pkgs:
+        let
+          # Same sources as the FetchContent declarations in backend/CMakeLists.txt.
+          # The Nix sandbox has no network, so CMake gets them as local directories.
+          googletest = pkgs.fetchzip {
+            url = "https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip";
+            hash = "sha256-t0RchAHTJbuI5YW4uyBPykTvcjy90JW9AOPNjIhwh6U=";
+          };
+          httplib = pkgs.fetchzip {
+            url = "https://github.com/yhirose/cpp-httplib/archive/refs/tags/v0.67.0.tar.gz";
+            hash = "sha256-YgWBhGsWfwlUrIWQBBkVasHHSG6k9WWyKJ6Nf3UiTik=";
+          };
+          json = pkgs.fetchzip {
+            url = "https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz";
+            hash = "sha256-tOInM4YYi/cbHCWP2R0jlFzlaTN0ZVgHFMWagz9Wnvk=";
+          };
+
+          backend = pkgs.stdenv.mkDerivation {
+            pname = "shortest-path-backend";
+            version = "0.1.0";
+            src = ./.;
+
+            nativeBuildInputs = [ pkgs.cmake ];
+            buildInputs = [ pkgs.boost ];
+
+            cmakeFlags = [
+              "-DCMAKE_BUILD_TYPE=Release"
+              "-DFETCHCONTENT_FULLY_DISCONNECTED=ON"
+              "-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=${googletest}"
+              "-DFETCHCONTENT_SOURCE_DIR_HTTPLIB=${httplib}"
+              "-DFETCHCONTENT_SOURCE_DIR_JSON=${json}"
+            ];
+
+            doCheck = true;
+
+            # CMake has no install rules, so copy the binaries by hand.
+            installPhase = ''
+              install -Dm755 backend/shortest_path_backend $out/bin/shortest_path_backend
+              install -Dm755 backend/backend_tests $out/bin/backend_tests
+            '';
+          };
+
+          frontend = pkgs.runCommand "shortest-path-frontend" { } ''
+            cp -r ${./frontend} $out
+          '';
+
+          processCompose = pkgs.writeText "process-compose.yaml" (builtins.toJSON {
+            version = "0.5";
+            processes = {
+              backend.command = "${backend}/bin/shortest_path_backend --port 8080";
+              frontend.command = "${pkgs.python3}/bin/python3 -m http.server 5173 --bind 127.0.0.1 -d ${frontend}";
+            };
+          });
+        in
+        {
+          inherit backend frontend;
+
+          # process-compose's own API server defaults to port 8080, which the backend uses.
+          default = pkgs.writeShellScriptBin "sssp-lab" ''
+            exec ${pkgs.process-compose}/bin/process-compose up --no-server --config ${processCompose} "$@"
+          '';
+
+          test = pkgs.writeShellScriptBin "sssp-lab-test" ''
+            exec ${backend}/bin/backend_tests "$@"
+          '';
+        });
+
+      apps = forAllSystems (pkgs:
+        let pkgs' = self.packages.${pkgs.stdenv.hostPlatform.system}; in
+        {
+          default = { type = "app"; program = "${pkgs'.default}/bin/sssp-lab"; };
+          test = { type = "app"; program = "${pkgs'.test}/bin/sssp-lab-test"; };
+        });
+
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell {
+          inputsFrom = [ self.packages.${pkgs.stdenv.hostPlatform.system}.backend ];
+          packages = [ pkgs.python3 pkgs.process-compose ];
+        };
+      });
+    };
+}
