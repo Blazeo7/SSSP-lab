@@ -157,6 +157,7 @@ Json Responses::benchmark(const BenchmarkConfig& config, const BenchmarkResult& 
   return {{"graph", graph},
           {"source", 0},
           {"repetitions", config.repetitions},
+          {"threads", result.threads},
           {"measurements", measurements}};
 }
 

@@ -18,6 +18,7 @@ struct Limits {
   static constexpr std::size_t kBenchmarkMaxEdges = 30'000'000;
   static constexpr std::size_t kBenchmarkMaxSizes = 20;
   static constexpr int kBenchmarkMaxRepetitions = 50;
+  static constexpr int kBenchmarkMaxThreads = 256;  // the service caps it at the available cores
 };
 
 struct SimulationInput {

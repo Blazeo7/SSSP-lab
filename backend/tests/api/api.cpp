@@ -71,6 +71,18 @@ TEST(RequestValidatorTest, BenchmarkDefaultsToAllVariants) {
       sp::api::RequestValidator::validate(sp::api::BenchmarkRequestDto::fromJson(body));
   EXPECT_EQ(config.variants.size(), 3u);
   EXPECT_EQ(config.repetitions, 5);
+  EXPECT_EQ(config.threads, 0);
+}
+
+TEST(RequestValidatorTest, BenchmarkRejectsNegativeThreads) {
+  const Json body =
+      Json::parse(R"({ "graph": { "type": "grid" }, "vertexCounts": [100], "threads": -1 })");
+  try {
+    (void)sp::api::RequestValidator::validate(sp::api::BenchmarkRequestDto::fromJson(body));
+    FAIL() << "expected ValidationError";
+  } catch (const sp::api::ValidationError& e) {
+    EXPECT_EQ(e.field(), "threads");
+  }
 }
 
 TEST(RequestValidatorTest, BenchmarkRejectsOversizedGraph) {
@@ -151,7 +163,9 @@ TEST_F(ApiServerTest, EndToEnd) {
                             "application/json");
   ASSERT_TRUE(benchmark);
   ASSERT_EQ(benchmark->status, 200);
-  EXPECT_EQ(Json::parse(benchmark->body)["measurements"].size(), 3u);
+  const Json measured = Json::parse(benchmark->body);
+  EXPECT_EQ(measured["measurements"].size(), 3u);
+  EXPECT_EQ(measured["threads"], 1);  // one repetition needs one worker
 }
 
 TEST_F(ApiServerTest, ErrorsAreJson) {
