@@ -61,7 +61,7 @@ async function request(method, path, body, signal) {
 }
 
 export const api = {
-  health: () => request('GET', '/health'),
+  health: (signal) => request('GET', '/health', undefined, signal),
   catalog: () => request('GET', '/algorithms'),
   generators: () => request('GET', '/graphs/generators'),
   generate: (config) => request('POST', '/graphs/generate', config),

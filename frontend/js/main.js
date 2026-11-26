@@ -73,20 +73,65 @@ function setStatus(state, text) {
   statusText.textContent = text;
 }
 
-async function connect() {
-  setStatus('pending', 'Connecting');
-  urlInput.value = apiBase();
+// While online the backend is polled so a crash shows up as "Offline"; while offline it is
+// polled faster so the UI reconnects (and reloads the catalog) as soon as it comes back.
+const POLL_ONLINE_MS = 5000;
+const POLL_OFFLINE_MS = 2000;
+const HEALTH_TIMEOUT_MS = 3000;
+let pollTimer = 0;
+let connectSeq = 0;
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, status.dataset.state === 'ok' ? POLL_ONLINE_MS : POLL_OFFLINE_MS);
+}
+
+async function poll() {
+  if (document.hidden) return; // resumed by visibilitychange
+  if (status.dataset.state !== 'ok') {
+    await connect(false);
+    return;
+  }
+  const seq = connectSeq;
+  const abort = new AbortController();
+  const timeout = setTimeout(() => abort.abort(), HEALTH_TIMEOUT_MS);
+  let alive = true;
+  try {
+    await api.health(abort.signal);
+  } catch {
+    alive = false;
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (seq !== connectSeq) return; // a manual connect took over
+  if (!alive) markOffline(`Can't reach the backend at ${apiBase()}.`);
+  schedulePoll();
+}
+
+function markOffline(message) {
+  setStatus('down', 'Offline');
+  help.textContent = `${message} Start ./build/backend/shortest_path_backend, or change the address.`;
+}
+
+async function connect(showPending = true) {
+  const seq = ++connectSeq;
+  clearTimeout(pollTimer);
+  if (showPending) setStatus('pending', 'Connecting');
+  if (document.activeElement !== urlInput) urlInput.value = apiBase();
   let catalog;
   let generators;
   try {
     [catalog, generators] = await Promise.all([api.catalog(), api.generators()]);
   } catch (error) {
-    setStatus('down', 'Offline');
-    help.textContent = `${error.message} Start ./build/backend/shortest_path_backend, or change the address.`;
+    if (seq !== connectSeq) return;
+    markOffline(error.message);
+    schedulePoll();
     return;
   }
+  if (seq !== connectSeq) return;
   setStatus('ok', 'Online');
   help.textContent = `Connected to ${apiBase()}`;
+  schedulePoll();
   // Outside the try: a UI bug here should surface in the console, not as "Offline".
   for (const view of Object.values(views)) view.controller.setCatalog(catalog, generators);
 }
@@ -96,6 +141,10 @@ document.getElementById('backend-form').addEventListener('submit', (event) => {
   setApiBase(urlInput.value);
   status.querySelector('details').open = false;
   connect();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) poll();
 });
 
 connect();

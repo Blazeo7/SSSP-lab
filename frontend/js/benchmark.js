@@ -172,8 +172,13 @@ export class Benchmark {
       ...queueIds.map((id) => describeQueue(id, catalog)),
       ...PLANNED_QUEUES.filter((p) => !queueIds.includes(p.id)),
     ];
-    this.selectedAlgorithms = new Set(catalog.algorithms.map((a) => a.id));
-    this.selectedQueues = new Set(queueIds);
+    // A reconnect reloads the catalog; keep the user's selection where it still applies.
+    const keep = (previous, ids) => {
+      const kept = previous ? ids.filter((id) => previous.has(id)) : [];
+      return new Set(kept.length ? kept : ids);
+    };
+    this.selectedAlgorithms = keep(this.selectedAlgorithms, catalog.algorithms.map((a) => a.id));
+    this.selectedQueues = keep(this.selectedQueues, queueIds);
     this.renderVariantTiles();
 
     this.generators = generators.generators;
