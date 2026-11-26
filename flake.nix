@@ -59,7 +59,7 @@
             version = "0.5";
             processes = {
               backend.command = "${backend}/bin/shortest_path_backend --port 8080";
-              frontend.command = "${pkgs.python3}/bin/python3 -m http.server 5173 --bind 127.0.0.1 -d ${frontend}";
+              frontend.command = "${pkgs.python3}/bin/python3 -u -m http.server 5173 --bind 127.0.0.1 -d ${frontend}";
             };
           });
         in
