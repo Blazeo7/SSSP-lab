@@ -58,16 +58,20 @@
             cp -r ${./frontend} $out
           '';
 
+          serveFrontend = pkgs.writeShellScriptBin "sssp-lab-frontend" ''
+            exec ${pkgs.python3}/bin/python3 -u -m http.server 5173 --bind 127.0.0.1 -d ${frontend}
+          '';
+
           processCompose = pkgs.writeText "process-compose.yaml" (builtins.toJSON {
             version = "0.5";
             processes = {
               backend.command = "${backend}/bin/shortest_path_backend --port 8080";
-              frontend.command = "${pkgs.python3}/bin/python3 -u -m http.server 5173 --bind 127.0.0.1 -d ${frontend}";
+              frontend.command = "${serveFrontend}/bin/sssp-lab-frontend";
             };
           });
         in
         {
-          inherit backend frontend;
+          inherit backend frontend serveFrontend;
 
           # process-compose's own API server defaults to port 8080, which the backend uses.
           default = pkgs.writeShellScriptBin "sssp-lab" ''
@@ -84,6 +88,8 @@
         {
           default = { type = "app"; program = "${pkgs'.default}/bin/sssp-lab"; };
           test = { type = "app"; program = "${pkgs'.test}/bin/sssp-lab-test"; };
+          # The frontend package is plain static files, so `nix run .#frontend` needs a server.
+          frontend = { type = "app"; program = "${pkgs'.serveFrontend}/bin/sssp-lab-frontend"; };
         });
 
       devShells = forAllSystems (pkgs: {
