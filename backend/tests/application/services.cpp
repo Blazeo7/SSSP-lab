@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <thread>
 
 #include "application/algorithms/AlgorithmFactory.hpp"
 #include "application/graphs/GraphGenerator.hpp"
 #include "application/services/BenchmarkService.hpp"
+#include "application/services/CpuTopology.hpp"
 #include "application/services/SimulationService.hpp"
 
 namespace {
@@ -86,6 +89,81 @@ TEST(BenchmarkServiceTest, AllVariantsAgreeOnDistances) {
     EXPECT_EQ(m.times_ms.size(), 3u);
     EXPECT_LE(m.min_ms, m.median_ms);
     EXPECT_LE(m.median_ms, m.max_ms);
+  }
+}
+
+sp::BenchmarkConfig parallelConfig(int threads) {
+  sp::BenchmarkConfig config;
+  config.graph.type = sp::GraphGeneratorType::Random;
+  config.graph.average_degree = 6.0;
+  config.vertex_counts = {2000};
+  config.variants = {{sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::BinaryHeap},
+                     {sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::FibonacciHeap},
+                     {sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::CustomBinaryHeap}};
+  config.repetitions = 5;
+  config.threads = threads;
+  return config;
+}
+
+TEST(BenchmarkServiceTest, ParallelRepetitionsFillEveryIteration) {
+  sp::BenchmarkService service;
+  const auto result = service.run(parallelConfig(3));
+
+  EXPECT_GE(result.threads, 1);
+  EXPECT_LE(result.threads, 3);
+  ASSERT_EQ(result.measurements.size(), 3u);
+  for (const auto& m : result.measurements) {
+    EXPECT_TRUE(m.matches_reference);
+    ASSERT_EQ(m.times_ms.size(), 5u);
+    for (double t : m.times_ms) {
+      EXPECT_GT(t, 0.0);
+    }
+  }
+}
+
+TEST(BenchmarkServiceTest, SingleThreadUsesOneWorker) {
+  sp::BenchmarkService service;
+  const auto result = service.run(parallelConfig(1));
+
+  EXPECT_EQ(result.threads, 1);
+  for (const auto& m : result.measurements) {
+    EXPECT_TRUE(m.matches_reference);
+    EXPECT_EQ(m.times_ms.size(), 5u);
+  }
+}
+
+TEST(SplitIterationsTest, FirstRangesTakeTheRemainder) {
+  const auto ranges = sp::splitIterations(5, 3);
+  ASSERT_EQ(ranges.size(), 3u);
+  EXPECT_EQ(ranges[0].begin, 0);
+  EXPECT_EQ(ranges[0].end, 2);
+  EXPECT_EQ(ranges[1].begin, 2);
+  EXPECT_EQ(ranges[1].end, 4);
+  EXPECT_EQ(ranges[2].begin, 4);
+  EXPECT_EQ(ranges[2].end, 5);
+}
+
+TEST(SplitIterationsTest, NoMoreRangesThanIterations) {
+  const auto ranges = sp::splitIterations(2, 4);
+  ASSERT_EQ(ranges.size(), 2u);
+  EXPECT_EQ(ranges[1].end, 2);
+  EXPECT_EQ(sp::splitIterations(4, 0).size(), 1u);
+}
+
+TEST(CpuTopologyTest, OneUniqueCpuPerPhysicalCore) {
+  const auto workers = sp::benchmarkWorkerCpus();
+  ASSERT_FALSE(workers.empty());
+
+  const auto cpus = sp::physicalCoreCpus();
+  if (cpus.empty()) {
+    EXPECT_EQ(workers.size(), 1u);  // no topology: sequential fallback
+    GTEST_SKIP() << "CPU topology not readable (sandbox)";
+  }
+  EXPECT_TRUE(std::ranges::is_sorted(cpus));
+  EXPECT_EQ(std::ranges::adjacent_find(cpus), cpus.end());
+  EXPECT_LE(cpus.size(), std::thread::hardware_concurrency());
+  for (int cpu : workers) {
+    EXPECT_TRUE(std::ranges::find(cpus, cpu) != cpus.end());
   }
 }
 

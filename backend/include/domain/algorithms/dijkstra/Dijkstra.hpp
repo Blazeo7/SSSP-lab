@@ -4,6 +4,7 @@
 #include <concepts>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <type_traits>
@@ -29,6 +30,8 @@ class Dijkstra : public IAlgorithm {
 
   static constexpr double INF = std::numeric_limits<double>::infinity();
 
+  // The graph is only read, so several instances (e.g. parallel benchmark threads) can share it.
+  Dijkstra(std::shared_ptr<const Graph> graph, Q queue, Sink sink, int source);
   Dijkstra(Graph graph, Q queue, Sink sink, int source);
 
   bool step();
@@ -44,7 +47,7 @@ class Dijkstra : public IAlgorithm {
   [[nodiscard]] bool finished() const noexcept;
 
  private:
-  Graph graph_;
+  std::shared_ptr<const Graph> graph_;
   Q queue_;
   Sink sink_;
 

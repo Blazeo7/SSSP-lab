@@ -141,6 +141,12 @@ BenchmarkConfig RequestValidator::validate(const BenchmarkRequestDto& dto) {
   }
   config.repetitions = dto.repetitions;
 
+  if (dto.threads < 0 || dto.threads > Limits::kBenchmarkMaxThreads) {
+    throw ValidationError("threads", "must be between 0 and " +
+                                         std::to_string(Limits::kBenchmarkMaxThreads));
+  }
+  config.threads = dto.threads;
+
   if (dto.vertex_counts.empty() || dto.vertex_counts.size() > Limits::kBenchmarkMaxSizes) {
     throw ValidationError("vertexCounts", "must contain 1 to " +
                                               std::to_string(Limits::kBenchmarkMaxSizes) + " sizes");

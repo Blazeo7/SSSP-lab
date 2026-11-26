@@ -51,13 +51,14 @@ struct VariantDto {
   std::string queue;
 };
 
-// { "graph": GeneratorDto, "vertexCounts": [1000, 10000], "repetitions": 5,
+// { "graph": GeneratorDto, "vertexCounts": [1000, 10000], "repetitions": 5, "threads": 1,
 //   "variants": [{ "algorithm": "dijkstra", "queue": "fibonacci_heap" }] }   (variants optional)
 struct BenchmarkRequestDto {
   GeneratorDto graph;
   std::vector<int> vertex_counts;
   std::optional<std::vector<VariantDto>> variants;
   int repetitions;
+  int threads;  // 1 = sequential (default), 0 = all worker cores
 
   static BenchmarkRequestDto fromJson(const Json& body);
 };

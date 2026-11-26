@@ -5,16 +5,16 @@
 namespace sp {
 
 template <PriorityQueue Q, typename Sink>
-Dijkstra<Q, Sink>::Dijkstra(Graph graph, Q queue, Sink sink, int source)
+Dijkstra<Q, Sink>::Dijkstra(std::shared_ptr<const Graph> graph, Q queue, Sink sink, int source)
     : graph_(std::move(graph)),
       queue_(std::move(queue)),
       sink_(std::move(sink)),
       source_(source),
-      distances_(graph_.vertex_count(), INF),
-      predecessors_(graph_.vertex_count(), -1),
-      settled_(graph_.vertex_count(), false),
-      handles_(graph_.vertex_count()) {
-  const std::size_t vertex_count = static_cast<std::size_t>(graph_.vertex_count());
+      distances_(graph_->vertex_count(), INF),
+      predecessors_(graph_->vertex_count(), -1),
+      settled_(graph_->vertex_count(), false),
+      handles_(graph_->vertex_count()) {
+  const std::size_t vertex_count = static_cast<std::size_t>(graph_->vertex_count());
 
   if (source < 0 || static_cast<std::size_t>(source) >= vertex_count) {
     throw std::out_of_range("Invalid source vertex");
@@ -22,6 +22,11 @@ Dijkstra<Q, Sink>::Dijkstra(Graph graph, Q queue, Sink sink, int source)
 
   queue_.clear();
 }
+
+template <PriorityQueue Q, typename Sink>
+Dijkstra<Q, Sink>::Dijkstra(Graph graph, Q queue, Sink sink, int source)
+    : Dijkstra(std::make_shared<const Graph>(std::move(graph)), std::move(queue), std::move(sink),
+               source) {}
 
 template <PriorityQueue Q, typename Sink>
 void Dijkstra<Q, Sink>::reset() {
@@ -117,7 +122,7 @@ void Dijkstra<Q, Sink>::runFast() {
 
     settled_[u] = true;
 
-    for (const Edge& edge : graph_.neighbors(u)) {
+    for (const Edge& edge : graph_->neighbors(u)) {
       relax(u, edge);
     }
   }
@@ -184,7 +189,7 @@ void Dijkstra<Q, Sink>::extractMin() {
   settled_[u] = true;
 
   current_vertex_ = u;
-  current_neighbors_ = &graph_.neighbors(u);
+  current_neighbors_ = &graph_->neighbors(u);
   edge_index_ = 0;
 
   emit({DijkstraAction::VertexExtracted, u, -1, 0.0, distances_[u], distances_[u]});

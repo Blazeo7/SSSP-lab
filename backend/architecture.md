@@ -31,7 +31,7 @@ flowchart TD
     subgraph APP["application/"]
         Val --> Cfg["AlgorithmConfig / GraphConfig /<br/>GeneratorConfig / BenchmarkConfig"]
         Cfg --> SimS[SimulationService]
-        Cfg --> BenS["BenchmarkService<br/>(serialized by a mutex)"]
+        Cfg --> BenS["BenchmarkService<br/>(serialized by a mutex,<br/>pinned worker threads)"]
         Cfg --> Gen[GraphGenerator]
         BenS --> Gen
         SimS -- "createTraced()" --> Fac[AlgorithmFactory]
@@ -65,6 +65,17 @@ flowchart TD
   - Anything else: 500.
 - `AlgorithmFactory` turns the runtime enums into template instantiations. Benchmarks get `NullCommandSink`, which compiles event emission away. Simulations get `VectorCommandSink`.
 
+## Benchmark: parallel repetitions
+
+`BenchmarkService` splits the timed repetitions of each variant into contiguous ranges, one per worker thread. With 5 repetitions and 3 workers, the ranges are `0..=1`, `2..=3` and `4..=4`. Each worker writes its times into a shared array at its iteration indices, so the output keeps iteration order and needs no locking.
+
+- **One worker per physical core.** Each worker is pinned to its own core (`CpuTopology`: `sched_getaffinity` plus `/sys/devices/system/cpu/*/topology`). SMT siblings are skipped so workers don't share L1 or L2. The core of CPU 0 is left free for the server and the OS.
+- **The graph is shared and read-only.** Each worker builds its own algorithm instance on top of it, because the distance, predecessor and handle arrays and the queue are written on every run.
+- **Synchronised start.** Each worker does one untimed warm-up run, then waits on a latch, so all workers start timing together.
+- **Worker count.** `threads` in the request sets the number of workers. The default is 1 (sequential); 0 means all worker cores. The count is capped at the available cores and at the repetition count, and the response echoes the number used. Without readable topology (e.g. the nix build sandbox) the service uses one worker. Parallel runs are for quick previews: with 3 workers on a 4-core laptop, runs were 10–30% slower, and the ratios between queues shifted. L3, memory bandwidth and the all-core turbo clock are still shared between workers.
+
+The backend is Linux only.
+
 ## Simulation: the backend returns a trace, the UI plays it back
 
 `POST /api/simulations` runs the algorithm to completion and returns the ordered list of steps (one `step()` = one event), plus final distances and predecessors. The backend keeps **no session state**. The UI rebuilds the state at step *k* by applying events `0..k`, which gives it stepping, going back, seeking and autoplay. The events are reversible because they carry `oldDistance` and `newDistance`.
@@ -85,7 +96,7 @@ Why not keep stateful step sessions on the backend:
 | GET | `/api/graphs/generators` | Graph families (`random`, `grid`, `complete`) |
 | POST | `/api/graphs/generate` | Generate a small graph for the visualizer |
 | POST | `/api/simulations` | Step trace and result for one algorithm/queue on a client graph |
-| POST | `/api/benchmarks` | Timings for each (variant × vertex count), plus a correctness check against the first variant |
+| POST | `/api/benchmarks` | Timings for each (variant × vertex count), plus a correctness check against the first variant. Optional `threads` (default 1; 0 = all worker cores) |
 
 JSON conventions:
 

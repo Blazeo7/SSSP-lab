@@ -16,7 +16,9 @@ namespace sp {
 namespace {
 
 template <typename Sink>
-std::unique_ptr<IAlgorithm> createDijkstra(const AlgorithmConfig& config, Graph graph, Sink sink) {
+std::unique_ptr<IAlgorithm> createDijkstra(const AlgorithmConfig& config,
+                                           std::shared_ptr<const Graph> graph,
+                                           Sink sink) {
   switch (config.queue) {
     case PriorityQueueType::BinaryHeap: {
       using Queue = BoostBinaryHeap<QueueEntry, QueueEntryCompare>;
@@ -38,7 +40,9 @@ std::unique_ptr<IAlgorithm> createDijkstra(const AlgorithmConfig& config, Graph 
 }
 
 template <typename Sink>
-std::unique_ptr<IAlgorithm> createAlgorithm(const AlgorithmConfig& config, Graph graph, Sink sink) {
+std::unique_ptr<IAlgorithm> createAlgorithm(const AlgorithmConfig& config,
+                                            std::shared_ptr<const Graph> graph,
+                                            Sink sink) {
   switch (config.algorithm) {
     case AlgorithmType::Dijkstra:
       return createDijkstra(config, std::move(graph), std::move(sink));
@@ -57,13 +61,19 @@ Graph buildGraph(const GraphConfig& config) {
 }
 
 std::unique_ptr<IAlgorithm> AlgorithmFactory::create(const AlgorithmConfig& config, Graph graph) {
+  return create(config, std::make_shared<const Graph>(std::move(graph)));
+}
+
+std::unique_ptr<IAlgorithm> AlgorithmFactory::create(const AlgorithmConfig& config,
+                                                     std::shared_ptr<const Graph> graph) {
   return createAlgorithm(config, std::move(graph), NullCommandSink{});
 }
 
 std::unique_ptr<IAlgorithm> AlgorithmFactory::createTraced(const AlgorithmConfig& config,
                                                            Graph graph,
                                                            std::vector<DijkstraCommand>& trace) {
-  return createAlgorithm(config, std::move(graph), VectorCommandSink{trace});
+  return createAlgorithm(config, std::make_shared<const Graph>(std::move(graph)),
+                         VectorCommandSink{trace});
 }
 
 }  // namespace sp
