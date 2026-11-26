@@ -57,7 +57,7 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 | `js/graph-canvas.js` | Cytoscape rendering and stylesheet (built from CSS variables), editing tools, action popover, weight editor |
 | `js/trace.js` | Replays the step trace into a state (distances, predecessors, queue, settled vertices) and describes each step |
 | `js/visualizer.js` | Visualize view controller: tiles, generator, playback, HUD. Holds the display metadata for algorithms and queues (`ALGORITHM_META`, `QUEUE_META`, `PLANNED_*`) |
-| `js/line-chart.js` | SVG line chart with whiskers, direct labels, a crosshair tooltip and hover highlight of the nearest line |
+| `js/line-chart.js` | SVG line chart with whiskers, direct labels, a crosshair tooltip and highlight of the line under the pointer |
 | `js/benchmark.js` | Benchmark view controller: sweep planning, running, verdict, table, export |
 
 **New algorithm or queue in the backend**: it appears automatically from the catalog. To give it a proper icon and short label, add an entry to `ALGORITHM_META` or `QUEUE_META`. A new algorithm also needs its step actions handled in `trace.js`. Remove its `PLANNED_*` placeholder once it's real.

@@ -1,6 +1,7 @@
 // Minimal SVG line chart: one line per series, min–max whiskers, crosshair tooltip.
 
 const NS = 'http://www.w3.org/2000/svg';
+const HOVER_RADIUS_PX = 8; // how close to a line the pointer must be to highlight it
 
 function svgEl(tag, attrs = {}, parent = null) {
   const node = document.createElementNS(NS, tag);
@@ -205,7 +206,9 @@ export function renderLineChart(container, config) {
       const dist = Math.abs(lineAt(xy, mx) - my);
       if (dist < hotDist) { hot = k; hotDist = dist; }
     }
-    setHot(groups.size > 1 ? hot : null);
+    // Highlight only when the pointer is on (near) a line; elsewhere show the plain crosshair.
+    if (hotDist > HOVER_RADIUS_PX || groups.size < 2) hot = null;
+    setHot(hot);
     let best = uniqueX[0];
     for (const v of uniqueX) if (Math.abs(x.map(v) - mx) < Math.abs(x.map(best) - mx)) best = v;
     const px = x.map(best);
@@ -220,7 +223,7 @@ export function renderLineChart(container, config) {
       `<div class="tt-title">${config.formatTooltipX(best)}</div>` +
       rows
         .map(({ s, p }) =>
-          `<div class="tt-row${s.key === hot && groups.size > 1 ? ' is-hot' : ''}"><span class="tt-key" style="--series:${s.color}"></span>` +
+          `<div class="tt-row${s.key === hot ? ' is-hot' : ''}"><span class="tt-key" style="--series:${s.color}"></span>` +
           `<span class="tt-label">${s.label}</span><span class="tt-value">${(config.formatValue ?? config.formatY)(p.y)}</span></div>`)
         .join('');
     tooltip.hidden = false;
