@@ -546,6 +546,15 @@ input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border-radius
 .line-chart .series .dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
 .line-chart .series .whisker { stroke: var(--series); stroke-width: 1.2; opacity: 0.55; }
 .line-chart .direct-label { font: 600 11.5px var(--mono); fill: var(--text-2); dominant-baseline: central; }
+.line-chart .series { transition: opacity 0.12s; }
+.line-chart.has-hot .series:not(.is-hot) { opacity: 0.25; }
+.line-chart .series.is-hot .line { stroke-width: 3.5; }
+.line-chart .series.is-hot .dot { r: 5.5; }
+.line-chart.has-hot .direct-label:not(.is-hot) { opacity: 0.35; }
+.line-chart .direct-label.is-hot { fill: var(--text); }
+.tt-row.is-hot { background: var(--surface-3); border-radius: 4px; margin: 0 -4px; padding: 0 4px; }
+.tt-row.is-hot .tt-label { color: var(--text); font-weight: 700; }
+.tt-row.is-hot .tt-key { height: 5px; }
 .line-chart .crosshair { stroke: var(--text-3); stroke-dasharray: 3 3; pointer-events: none; }
 .chart-tooltip {
   position: absolute; pointer-events: none; min-width: 200px; z-index: 5;

@@ -115,11 +115,13 @@ export function renderLineChart(container, config) {
   yTitle.textContent = config.yLabel;
 
   const plot = svgEl('g', { class: 'plot' }, svg);
+  const groups = new Map(); // series key -> { g, points (screen coords) }
   for (const series of config.series) {
     const points = series.points
       .filter((p) => usable(p.y) && Number.isFinite(p.x) && (!config.xLog || p.x > 0))
       .sort((a, b) => a.x - b.x);
     const g = svgEl('g', { class: 'series', style: `--series:${series.color}` }, plot);
+    groups.set(series.key, { g, label: null, xy: points.map((p) => [x.map(p.x), y.map(p.y)]) });
     for (const p of points) {
       if (usable(p.lo) && usable(p.hi) && p.hi > p.lo) {
         const px = x.map(p.x);
@@ -153,6 +155,7 @@ export function renderLineChart(container, config) {
     for (const end of ends) {
       const label = svgEl('text', { x: end.px + 9, y: end.py, class: 'direct-label' }, svg);
       label.textContent = end.s.shortLabel ?? end.s.label;
+      groups.get(end.s.key).label = label;
     }
   }
 
@@ -171,10 +174,38 @@ export function renderLineChart(container, config) {
   tooltip.hidden = true;
   container.appendChild(tooltip);
 
+  // The hovered line is the one closest to the pointer vertically at the pointer's x.
+  const lineAt = (xy, mx) => {
+    if (xy.length === 0) return Infinity;
+    if (mx <= xy[0][0]) return xy[0][1];
+    for (let i = 1; i < xy.length; i++) {
+      const [x0, y0] = xy[i - 1];
+      const [x1, y1] = xy[i];
+      if (mx <= x1) return x1 === x0 ? y1 : y0 + ((mx - x0) / (x1 - x0)) * (y1 - y0);
+    }
+    return xy[xy.length - 1][1];
+  };
+  const setHot = (key) => {
+    svg.classList.toggle('has-hot', key != null);
+    for (const [k, { g, label }] of groups) {
+      g.classList.toggle('is-hot', k === key);
+      label?.classList.toggle('is-hot', k === key);
+      if (k === key) plot.appendChild(g); // draw on top
+    }
+  };
+
   const uniqueX = [...new Set(xs)].sort((a, b) => a - b);
   hitbox.addEventListener('pointermove', (event) => {
     const box = svg.getBoundingClientRect();
     const mx = event.clientX - box.left;
+    const my = event.clientY - box.top;
+    let hot = null;
+    let hotDist = Infinity;
+    for (const [k, { xy }] of groups) {
+      const dist = Math.abs(lineAt(xy, mx) - my);
+      if (dist < hotDist) { hot = k; hotDist = dist; }
+    }
+    setHot(groups.size > 1 ? hot : null);
     let best = uniqueX[0];
     for (const v of uniqueX) if (Math.abs(x.map(v) - mx) < Math.abs(x.map(best) - mx)) best = v;
     const px = x.map(best);
@@ -189,7 +220,7 @@ export function renderLineChart(container, config) {
       `<div class="tt-title">${config.formatTooltipX(best)}</div>` +
       rows
         .map(({ s, p }) =>
-          `<div class="tt-row"><span class="tt-key" style="--series:${s.color}"></span>` +
+          `<div class="tt-row${s.key === hot && groups.size > 1 ? ' is-hot' : ''}"><span class="tt-key" style="--series:${s.color}"></span>` +
           `<span class="tt-label">${s.label}</span><span class="tt-value">${(config.formatValue ?? config.formatY)(p.y)}</span></div>`)
         .join('');
     tooltip.hidden = false;
@@ -201,5 +232,6 @@ export function renderLineChart(container, config) {
   hitbox.addEventListener('pointerleave', () => {
     crosshair.setAttribute('visibility', 'hidden');
     tooltip.hidden = true;
+    setHot(null);
   });
 }
