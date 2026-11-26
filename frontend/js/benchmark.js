@@ -245,7 +245,7 @@ export class Benchmark {
       const count = value('#size-points');
       const degree = value('#size-degree');
       if (!(from >= 1 && to >= from)) errors.push('Vertex counts need 1 ≤ N from ≤ N to.');
-      if (!(count >= 1 && count <= LIMITS.maxPoints)) errors.push(`Use 1 to ${LIMITS.maxPoints} points.`);
+      if (!(count >= 1 && count <= LIMITS.maxPoints)) errors.push(`Use 1 to ${LIMITS.maxPoints} steps.`);
       if (type === 'random' && !(degree >= 0)) errors.push('Average degree must be non-negative.');
       if (!errors.length) {
         points = spread(from, to, count, $('#size-spacing').value, true).map((n) => ({ x: n, n, degree }));
@@ -257,7 +257,7 @@ export class Benchmark {
       const count = value('#density-points');
       if (!(n >= 1)) errors.push('The vertex count must be at least 1.');
       if (!(from >= 0 && to >= from)) errors.push('Average degrees need 0 ≤ from ≤ to.');
-      if (!(count >= 1 && count <= LIMITS.maxPoints)) errors.push(`Use 1 to ${LIMITS.maxPoints} points.`);
+      if (!(count >= 1 && count <= LIMITS.maxPoints)) errors.push(`Use 1 to ${LIMITS.maxPoints} steps.`);
       if (!errors.length) {
         // Geometric spacing suits the log x axis; whole degrees when the range allows it.
         const whole = from >= 1 && to - from >= count - 1;
@@ -370,16 +370,16 @@ export class Benchmark {
         this.renderResults();
       } catch (error) {
         if (error.name === 'AbortError') {
-          status = `Stopped after ${completed} of ${plan.points.length} points.`;
+          status = `Stopped after ${completed} of ${plan.points.length} steps.`;
         } else {
-          status = `Stopped after ${completed} of ${plan.points.length} points.`;
+          status = `Stopped after ${completed} of ${plan.points.length} steps.`;
           this.setError(`Benchmark failed at ${label}. ${error.message}`);
         }
         break;
       }
     }
 
-    this.setProgress(completed, plan.points.length, status || `Done: ${completed} points timed.`);
+    this.setProgress(completed, plan.points.length, status || `Done: ${completed} steps timed.`);
     this.controller = null;
     this.$('#bench-stop').hidden = true;
     this.updatePlan();

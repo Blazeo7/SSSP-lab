@@ -173,30 +173,30 @@
         <aside class="dock">
           <form id="bench-form" novalidate autocomplete="off">
             <section class="block">
-              <h2 class="label" data-icon="layers">Sweep</h2>
+              <h2 class="label" data-icon="layers" title="What grows from step to step">Sweep</h2>
               <div class="tiles tiles-2" role="radiogroup" aria-label="Sweep">
                 <label class="tile" title="Vary the number of vertices"><input type="radio" name="sweep" value="size" checked><span data-icon="size"></span><span class="tile-name">Size</span><span class="tile-sub">N</span></label>
                 <label class="tile" title="Vary the average degree (random graphs)"><input type="radio" name="sweep" value="density"><span data-icon="density"></span><span class="tile-name">Density</span><span class="tile-sub">M / N</span></label>
               </div>
               <div data-sweep="size" class="grid-2">
-                <label class="field"><span class="label">N from</span><input id="size-from" type="number" min="1" value="10000"></label>
-                <label class="field"><span class="label">N to</span><input id="size-to" type="number" min="1" value="1000000"></label>
-                <label class="field"><span class="label">Points</span><input id="size-points" type="number" min="1" max="20" value="6"></label>
-                <label class="field"><span class="label">Spacing</span>
+                <label class="field" title="Vertices N of the smallest graph"><span class="label">N from</span><input id="size-from" type="number" min="1" value="10000"></label>
+                <label class="field" title="Vertices N of the largest graph"><span class="label">N to</span><input id="size-to" type="number" min="1" value="1000000"></label>
+                <label class="field" title="How many graph sizes from N from to N to are timed"><span class="label">Steps</span><input id="size-points" type="number" min="1" max="20" value="6"></label>
+                <label class="field" title="Geometric: equal ratios between steps. Even: equal gaps"><span class="label">Spacing</span>
                   <select id="size-spacing"><option value="log" selected>Geometric</option><option value="linear">Even</option></select>
                 </label>
-                <label class="field" id="size-degree-field"><span class="label">Degree</span><input id="size-degree" type="number" min="0" step="0.5" value="8"></label>
+                <label class="field" id="size-degree-field" title="Average out-degree M / N"><span class="label">Degree</span><input id="size-degree" type="number" min="0" step="0.5" value="8"></label>
               </div>
               <div data-sweep="density" class="grid-2" hidden>
-                <label class="field"><span class="label">N</span><input id="density-n" type="number" min="1" value="100000"></label>
-                <label class="field"><span class="label">Points</span><input id="density-points" type="number" min="1" max="20" value="8"></label>
-                <label class="field"><span class="label">Deg from</span><input id="density-from" type="number" min="0" step="0.5" value="2"></label>
-                <label class="field"><span class="label">Deg to</span><input id="density-to" type="number" min="0" step="0.5" value="64"></label>
+                <label class="field" title="Vertices N, the same for every step"><span class="label">N</span><input id="density-n" type="number" min="1" value="100000"></label>
+                <label class="field" title="How many degrees from Deg from to Deg to are timed"><span class="label">Steps</span><input id="density-points" type="number" min="1" max="20" value="8"></label>
+                <label class="field" title="Lowest average out-degree M / N"><span class="label">Deg from</span><input id="density-from" type="number" min="0" step="0.5" value="2"></label>
+                <label class="field" title="Highest average out-degree M / N"><span class="label">Deg to</span><input id="density-to" type="number" min="0" step="0.5" value="64"></label>
               </div>
             </section>
 
             <section class="block">
-              <h2 class="label" data-icon="graph">Graph</h2>
+              <h2 class="label" data-icon="graph" title="Graph family and its parameters">Graph</h2>
               <div id="bench-type-field">
                 <div class="tiles tiles-3" id="bench-types" role="radiogroup" aria-label="Graph family"></div>
               </div>
@@ -212,15 +212,15 @@
                 <label class="tile swap" title="Edges: one-way or two-way. Click to switch"><input type="checkbox" id="bench-directed" checked><span class="swap-on" data-icon="directed"><span class="tile-name">Directed</span></span><span class="swap-off" data-icon="undirected"><span class="tile-name">Undirected</span></span><span class="tile-sub">edges</span><span class="swap-badge" data-icon="swap"></span></label>
                 <label class="tile swap" title="Reachable: every vertex is reachable from vertex 0. Unreachable: some may not be. Click to switch"><input type="checkbox" id="bench-connected" checked><span class="swap-on" data-icon="root"><span class="tile-name">Reachable</span></span><span class="swap-off" data-icon="unreachable"><span class="tile-name">Unreachable</span></span><span class="tile-sub">from v0</span><span class="swap-badge" data-icon="swap"></span></label>
               </div>
-              <label class="field field-seed"><span class="label">Seed</span>
+              <label class="field field-seed" title="Random seed: the same seed gives the same graphs"><span class="label">Seed</span>
                 <span class="inline"><input id="bench-seed" type="number" value="42"><button type="button" class="icon-btn" id="bench-reseed" title="Random seed" aria-label="Random seed" data-icon="dice"></button></span>
               </label>
             </section>
 
             <section class="block">
-              <h2 class="label" data-icon="dijkstra">Algorithms</h2>
+              <h2 class="label" data-icon="dijkstra" title="Every selected algorithm × heap pair is timed">Algorithms</h2>
               <div id="bench-algorithms" class="tiles tiles-2" role="group" aria-label="Algorithms"></div>
-              <h2 class="label" data-icon="heap">Heaps</h2>
+              <h2 class="label" data-icon="heap" title="Every selected algorithm × heap pair is timed">Heaps</h2>
               <div id="bench-queues" class="tiles tiles-3" role="group" aria-label="Heaps"></div>
               <div class="field" title="Timed repetitions per point, after one untimed warm-up run">
                 <span class="label">Repetitions <output class="range-out" id="bench-reps-out">5</output></span>

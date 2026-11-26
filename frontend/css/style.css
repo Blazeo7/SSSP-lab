@@ -213,6 +213,8 @@ input:focus, select:focus { outline: none; border-color: var(--red); }
 .swap-row .tile-sub { font-size: 11px; }
 .swap-row .swap-badge { position: static; margin-left: auto; }
 .swap-row .swap-badge .icon { width: 14px; height: 14px; }
+/* Field labels that carry a tooltip. */
+[title] > .label, .label[title] { cursor: help; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip-toggle { cursor: pointer; }
