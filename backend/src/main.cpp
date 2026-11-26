@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
   }
 
   sp::api::ApiServer server;
-  std::cout << "SSSP lab API listening on http://" << host << ":" << port << "/api\n";
+  std::cout << "SSSP lab API listening on http://" << host << ":" << port << "/api" << std::endl;
   if (!server.listen(host, port)) {
     std::cerr << "Failed to listen on " << host << ":" << port << "\n";
     return EXIT_FAILURE;
