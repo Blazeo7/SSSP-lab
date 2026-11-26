@@ -161,7 +161,7 @@ export class Visualizer {
     for (const button of this.root.querySelectorAll('[data-tool]')) {
       button.addEventListener('click', () => this.setTool(button.dataset.tool));
     }
-    $('#graph-directed').addEventListener('click', () => this.model.setDirected(!this.model.directed));
+    $('#graph-directed').addEventListener('change', (e) => this.model.setDirected(e.target.checked));
     $('#graph-relayout').addEventListener('click', () => this.canvas.autoLayout(true));
     $('#graph-undo').addEventListener('click', () => this.model.undo());
     $('#graph-redo').addEventListener('click', () => this.model.redo());
@@ -343,7 +343,7 @@ export class Visualizer {
     this.$('#stat-v').textContent = String(n);
     this.$('#stat-e').textContent = String(this.model.edges.length);
     this.$('#canvas-empty').hidden = n > 0;
-    this.$('#graph-directed').setAttribute('aria-pressed', String(this.model.directed));
+    this.$('#graph-directed').checked = this.model.directed;
 
     // The old trace no longer matches the graph; draw the plain graph until the new one arrives.
     this.stale = true;

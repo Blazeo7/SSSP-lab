@@ -58,6 +58,7 @@
               <button type="button" class="tool" data-tool="edge" title="Add edge (E)" data-icon="link"><span>Link</span></button>
               <button type="button" class="tool" data-tool="delete" title="Delete (D)" data-icon="trash"><span>Delete</span></button>
             </div>
+            <label class="swap swap-row" title="Edges: one-way or two-way. Switching to undirected merges u→v and v→u"><input type="checkbox" id="graph-directed" autocomplete="off" checked><span class="swap-on" data-icon="directed"><span class="tile-name">Directed</span></span><span class="swap-off" data-icon="undirected"><span class="tile-name">Undirected</span></span><span class="tile-sub">edges</span><span class="swap-badge" data-icon="swap"></span></label>
           </section>
 
           <section class="block">
@@ -100,7 +101,6 @@
 
             <div class="float float-tl">
               <div class="float-group">
-                <button type="button" class="icon-btn" id="graph-directed" aria-pressed="true" title="Directed edges" aria-label="Directed edges" data-icon="arrow"></button>
                 <button type="button" class="icon-btn" id="graph-relayout" title="Rearrange" aria-label="Rearrange" data-icon="shuffle"></button>
                 <button type="button" class="icon-btn" id="graph-fit" title="Fit to view" aria-label="Fit to view" data-icon="fit"></button>
                 <button type="button" class="icon-btn" id="graph-clear" title="Clear graph (undo with Ctrl+Z)" aria-label="Clear graph" data-icon="eraser"></button>
@@ -207,10 +207,10 @@
                   <input type="range" id="bench-max" min="1" max="100" value="100" aria-label="Maximum weight">
                 </div>
               </div>
-              <div class="chips">
-                <label class="chip-toggle" title="Integer weights"><input type="checkbox" id="bench-integer" checked><span data-icon="hash">Integer</span></label>
-                <label class="chip-toggle" title="Directed edges"><input type="checkbox" id="bench-directed" checked><span data-icon="arrow">Directed</span></label>
-                <label class="chip-toggle" title="Every vertex reachable from vertex 0"><input type="checkbox" id="bench-connected" checked><span data-icon="root">Reachable</span></label>
+              <div class="tiles tiles-3">
+                <label class="tile swap" title="Weights: whole numbers or reals. Click to switch"><input type="checkbox" id="bench-integer" checked><span class="swap-on" data-icon="hash"><span class="tile-name">Integer</span></span><span class="swap-off" data-icon="wave"><span class="tile-name">Float</span></span><span class="tile-sub">weights</span><span class="swap-badge" data-icon="swap"></span></label>
+                <label class="tile swap" title="Edges: one-way or two-way. Click to switch"><input type="checkbox" id="bench-directed" checked><span class="swap-on" data-icon="directed"><span class="tile-name">Directed</span></span><span class="swap-off" data-icon="undirected"><span class="tile-name">Undirected</span></span><span class="tile-sub">edges</span><span class="swap-badge" data-icon="swap"></span></label>
+                <label class="tile swap" title="Reachable: every vertex is reachable from vertex 0. Unreachable: some may not be. Click to switch"><input type="checkbox" id="bench-connected" checked><span class="swap-on" data-icon="root"><span class="tile-name">Reachable</span></span><span class="swap-off" data-icon="unreachable"><span class="tile-name">Unreachable</span></span><span class="tile-sub">from v0</span><span class="swap-badge" data-icon="swap"></span></label>
               </div>
               <label class="field field-seed"><span class="label">Seed</span>
                 <span class="inline"><input id="bench-seed" type="number" value="42"><button type="button" class="icon-btn" id="bench-reseed" title="Random seed" aria-label="Random seed" data-icon="dice"></button></span>

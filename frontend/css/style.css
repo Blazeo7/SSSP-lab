@@ -192,6 +192,28 @@ input:focus, select:focus { outline: none; border-color: var(--red); }
 .tile:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: 2px; }
 
 
+/* swap: a two-state toggle that shows its current value (icon + name) instead of a lit/unlit state */
+.swap { position: relative; cursor: pointer; }
+.swap input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; margin: 0; }
+.swap-on, .swap-off { display: flex; align-items: center; gap: 8px; }
+.swap input:checked ~ .swap-off, .swap input:not(:checked) ~ .swap-on { display: none; }
+.swap-on .icon, .swap-off .icon { color: var(--red); }
+.swap-badge { position: absolute; top: 5px; right: 5px; color: var(--text-3); }
+.swap .swap-badge .icon { width: 12px; height: 12px; margin: 0; }
+.swap:hover .swap-badge { color: var(--red); }
+.swap:has(input:focus-visible) { outline: 2px solid var(--red); outline-offset: 2px; }
+.tile.swap:has(input:checked) { background: var(--surface-2); border-color: var(--line); color: var(--text-2); }
+.tile.swap:hover { border-color: var(--line-2); }
+.tile.swap .swap-on, .tile.swap .swap-off { flex-direction: column; gap: 3px; }
+.swap-row {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius);
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2);
+}
+.swap-row:hover { border-color: var(--line-2); }
+.swap-row .tile-sub { font-size: 11px; }
+.swap-row .swap-badge { position: static; margin-left: auto; }
+.swap-row .swap-badge .icon { width: 14px; height: 14px; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip-toggle { cursor: pointer; }
 .chip-toggle input { position: absolute; opacity: 0; pointer-events: none; }
