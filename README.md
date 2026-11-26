@@ -20,6 +20,14 @@ ctest --test-dir build                                  # tests
 python3 -m http.server 5173 -d frontend                 # UI at http://127.0.0.1:5173
 ```
 
+### Nix
+
+```sh
+nix run              # backend + UI under process-compose
+nix run .#test       # tests
+nix develop          # shell with CMake, Boost, Python and process-compose
+```
+
 ## Visualize
 
 Step through an algorithm on a small graph. Draw or generate the graph, pick the algorithm and queue,
