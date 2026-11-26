@@ -6,8 +6,8 @@
 #include <cerrno>
 #include <compare>
 #include <fstream>
+#include <optional>
 #include <set>
-#include <stdexcept>
 #include <string>
 #include <system_error>
 
@@ -21,19 +21,22 @@ struct CoreId {
   auto operator<=>(const CoreId&) const = default;
 };
 
-int readTopology(int cpu, const std::string& field) {
-  const std::string path =
-      "/sys/devices/system/cpu/cpu" + std::to_string(cpu) + "/topology/" + field;
-  std::ifstream in(path);
+std::optional<int> readTopology(int cpu, const std::string& field) {
+  std::ifstream in("/sys/devices/system/cpu/cpu" + std::to_string(cpu) + "/topology/" + field);
   int value = -1;
   if (!(in >> value)) {
-    throw std::runtime_error("Cannot read " + path);
+    return std::nullopt;
   }
   return value;
 }
 
-CoreId coreOf(int cpu) {
-  return {readTopology(cpu, "physical_package_id"), readTopology(cpu, "core_id")};
+std::optional<CoreId> coreOf(int cpu) {
+  const auto package = readTopology(cpu, "physical_package_id");
+  const auto core = readTopology(cpu, "core_id");
+  if (!package || !core) {
+    return std::nullopt;
+  }
+  return CoreId{*package, *core};
 }
 
 std::vector<int> allowedCpus() {
@@ -57,7 +60,11 @@ std::vector<int> physicalCoreCpus() {
   std::set<CoreId> seen;
   std::vector<int> cpus;
   for (int cpu : allowedCpus()) {
-    if (seen.insert(coreOf(cpu)).second) {
+    const auto core = coreOf(cpu);
+    if (!core) {
+      return {};
+    }
+    if (seen.insert(*core).second) {
       cpus.push_back(cpu);
     }
   }
@@ -66,10 +73,14 @@ std::vector<int> physicalCoreCpus() {
 
 std::vector<int> benchmarkWorkerCpus() {
   std::vector<int> cpus = physicalCoreCpus();
-  if (cpus.size() <= 1) {
+  if (cpus.empty()) {
+    const std::vector<int> allowed = allowedCpus();
+    return {allowed.front()};
+  }
+  if (cpus.size() == 1) {
     return cpus;
   }
-  const CoreId reserved = coreOf(0);
+  const auto reserved = coreOf(0);
   std::erase_if(cpus, [&](int cpu) { return coreOf(cpu) == reserved; });
   return cpus;
 }
