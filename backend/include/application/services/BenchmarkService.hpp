@@ -20,6 +20,8 @@ struct BenchmarkConfig {
   std::vector<int> vertex_counts;
   std::vector<BenchmarkVariant> variants;
   int repetitions{5};
+  // Worker threads for the repetitions; 0 = one per available core (see benchmarkWorkerCpus).
+  int threads{0};
 };
 
 struct BenchmarkMeasurement {
@@ -38,17 +40,34 @@ struct BenchmarkMeasurement {
 
 struct BenchmarkResult {
   std::vector<BenchmarkMeasurement> measurements;
+  // Worker threads actually used (the requested count capped by the available cores).
+  int threads{1};
 };
+
+// Half-open range [begin, end) of repetition indices run by one worker.
+struct IterationRange {
+  int begin;
+  int end;
+};
+
+// Splits `iterations` into contiguous ranges, one per worker; the first ranges take the remainder.
+// Never returns more ranges than iterations, and always at least one.
+[[nodiscard]] std::vector<IterationRange> splitIterations(int iterations, int workers);
 
 class BenchmarkService {
  public:
+  BenchmarkService();
+
   // Runs every variant on the same generated graph for each size, source vertex 0.
-  // Each variant gets one untimed warm-up run, then `repetitions` timed `runFast()` calls.
+  // The repetitions of a variant are split across worker threads, each pinned to its own physical
+  // core and owning its own algorithm instance over the shared read-only graph. Every worker does
+  // one untimed warm-up run, waits for the others, then times `runFast()` for its iteration range.
   // Benchmarks are serialized so concurrent requests don't distort each other's timings.
   [[nodiscard]] BenchmarkResult run(const BenchmarkConfig& config);
 
  private:
   std::mutex mutex_;
+  std::vector<int> worker_cpus_;
 };
 
 }  // namespace sp
