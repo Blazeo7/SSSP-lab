@@ -18,7 +18,7 @@ The application has two uses:
 1. **Step-by-step visualization** of an algorithm on a small graph.
 2. **Benchmarks** that compare (algorithm × priority queue) variants on generated graphs of growing size.
 
-Two algorithms are planned. Only Dijkstra is implemented so far. A C++20 backend serves a REST API to a separate UI. All backend code lives in namespace `sp` (the API layer is in `sp::api`).
+Two algorithms are planned. Dijkstra is complete. Duan et al. (BMSSP, arXiv 2504.17033) is being built in increments: so far it is benchmark-only, without FindPivots and with a plain heap as D. A C++20 backend serves a REST API to a separate UI. All backend code lives in namespace `sp` (the API layer is in `sp::api`).
 
 ## Build & test
 
@@ -43,7 +43,7 @@ ctest --test-dir build                                                      # al
 `frontend/` is a static UI: plain ES modules with no build step and no npm (Node isn't installed). The graph is drawn with Cytoscape.js, vendored in `frontend/vendor/`; the benchmark chart is hand-built SVG. Serve it with `python3 -m http.server 5173 -d frontend`. It talks to the API at `http://127.0.0.1:8080/api` by default. See `frontend/README.md` for the module map.
 
 - **Look**: dark black/red theme by default, with a light theme switch. All colours are CSS variables, and the Cytoscape stylesheet is built from them. The UI is terse and icon-led; keep explanatory text out of it.
-- **Catalog-driven**: algorithms, queues and generator families come from the backend catalog. Icons and short labels live in `ALGORITHM_META` / `QUEUE_META` in `frontend/js/visualizer.js`. Planned but missing entries (`PLANNED_*`) show as disabled "soon" tiles. A new algorithm also needs its step actions handled in `frontend/js/trace.js`.
+- **Catalog-driven**: algorithms, queues and generator families come from the backend catalog. Icons and short labels live in `ALGORITHM_META` / `QUEUE_META` in `frontend/js/visualizer.js`. Planned but missing entries (`PLANNED_*`) and catalog algorithms with `traceable: false` show as disabled "soon" tiles in Visualize. A new algorithm also needs its step actions handled in `frontend/js/trace.js`.
 - **Debugging**: `?debug` in the URL exposes the controllers as `window.sp`.
 - Benchmarks send one request per sweep point, so the UI can show progress and stop a run.
 
@@ -70,6 +70,7 @@ Key design points that span several files:
 - **JSON conventions:** keys are camelCase; ids are snake_case; an infinite distance and a missing predecessor (-1) are both `null`.
 - **Templates plus runtime polymorphism.** `Dijkstra<Q, Sink>` is a template over a priority queue `Q` and a command sink `Sink`, and it also implements the virtual `IAlgorithm` interface. The factory maps runtime enums to concrete instantiations.
   - To add an algorithm: update `AlgorithmType`, `AlgorithmCatalog`, the factory switch, and the event mapping in `api/dto/Responses.cpp`.
+  - `Duan<Q>` has no `Sink` yet. Its catalog entry has `traceable = false`, so `RequestValidator` rejects simulations for it and the factory throws if asked for a traced instance.
   - To add a queue: update `PriorityQueueType`, `AlgorithmCatalog` and the factory.
 - **The `PriorityQueue` concept** (`domain/priority_queue/PriorityQueueConcept.hpp`) is the contract every queue must satisfy: `Value`/`Handle` types, `push` returning a handle, `pop` returning a value, `decreaseKey(handle, priority)`, and `clear`.
   - Dijkstra requires `Q::Value == QueueEntry`.
@@ -80,4 +81,8 @@ Key design points that span several files:
   - `step()`/`run()` drive a fine-grained state machine (`DijkstraPhase`). The simulation uses this path.
   - `runFast()` resets state and runs a tight loop. Benchmarks use this path: each worker does one untimed warm-up run, then waits on a start latch, then runs its timed repetitions.
   - Both share `relax()` and `handles_`. Keep the two paths semantically equivalent. Benchmarks check that all variants produce the same distances (`matchesReference`).
+- **Duan (BMSSP)** lives in `domain/algorithms/duan/`. It is plain recursion (depth ≈ log^(1/3) n) with one queue, one handle array and scratch buffers per level, because at most one call per level is active at a time.
+  - Defaults are k = ⌊log^(1/3) n⌋ and t = ⌊log^(2/3) n⌋. Tests override them with `DuanParameters` (e.g. k=2, t=1) to force deep recursion on small graphs.
+  - Ties: the paper assumes distinct path lengths. Pull and the base case never split a group of equal keys, and all bounds are strict. Predecessors change only on strict improvement, while `≤` still re-routes vertices (Remark 3.4).
+  - Stale D entries (key above the current distance) belong to vertices a lower level already completed, and they are dropped on pull.
 - **Graph** is an adjacency list. `add_edge` rejects negative or non-finite weights. Undirected graphs store both directions but count the edge once.

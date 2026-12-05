@@ -19,7 +19,7 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 
 **Visualize**: step through an algorithm on a small graph.
 
-- **Algorithm and queue**: pick them with the tiles in the dock. Tiles marked *soon* are planned but not yet in the backend catalog (the Duan et al. algorithm). They become selectable once the backend lists them.
+- **Algorithm and queue**: pick them with the tiles in the dock. Tiles marked *soon* are either planned but not yet in the backend catalog, or listed with `traceable: false` (benchmark-only, currently Duan et al.). They become selectable once the backend can trace them.
 - **Editing tools**:
   - **Move** (V): drag vertices, pan and zoom. Click a vertex or an edge to open its action popover: *set as source*, *connect to…* and *delete* for a vertex; *edit weight* and *delete* for an edge. Double-clicking a vertex sets the source; double-clicking an edge edits its weight. Delete/Backspace removes the selection.
   - **Node** (A): click empty space to add a vertex.
@@ -60,7 +60,7 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 | `js/line-chart.js` | SVG line chart with whiskers, direct labels, a crosshair tooltip and highlight of the line under the pointer |
 | `js/benchmark.js` | Benchmark view controller: sweep planning, running, verdict, table, export |
 
-**New algorithm or queue in the backend**: it appears automatically from the catalog. To give it a proper icon and short label, add an entry to `ALGORITHM_META` or `QUEUE_META`. A new algorithm also needs its step actions handled in `trace.js`. Remove its `PLANNED_*` placeholder once it's real.
+**New algorithm or queue in the backend**: it appears automatically from the catalog. To give it a proper icon and short label, add an entry to `ALGORITHM_META` or `QUEUE_META`. A new algorithm also needs its step actions handled in `trace.js`. Remove its `PLANNED_*` placeholder once it's real. Until the backend marks it `traceable`, it stays a *soon* tile in Visualize but already runs in Benchmark.
 
 **Theme colours**: all colours are CSS variables in `css/style.css`. The Cytoscape stylesheet reads them through `GraphCanvas.stylesheet()`, so changing a variable updates the graph too.
 

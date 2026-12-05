@@ -11,7 +11,7 @@ It uses three layers. Each layer depends only on the layers below it.
 |---|---|---|
 | API | `api/` | HTTP server (cpp-httplib), routing, controllers, request DTOs, validation, JSON responses (nlohmann/json) |
 | Application | `application/` | Use cases (`SimulationService`, `BenchmarkService`), `AlgorithmFactory`, `AlgorithmCatalog`, `GraphGenerator` |
-| Domain | `domain/` | `Graph`, `Dijkstra<Q, Sink>`, priority queues and the `PriorityQueue` concept, command sinks. No I/O. |
+| Domain | `domain/` | `Graph`, `Dijkstra<Q, Sink>`, `Duan<Q>`, priority queues and the `PriorityQueue` concept, command sinks. No I/O. |
 
 ```mermaid
 flowchart TD
@@ -41,7 +41,7 @@ flowchart TD
     end
 
     subgraph DOM["domain/"]
-        Fac --> Alg["Dijkstra#lt;Q, Sink#gt;<br/>as IAlgorithm"]
+        Fac --> Alg["Dijkstra#lt;Q, Sink#gt; / Duan#lt;Q#gt;<br/>as IAlgorithm"]
         Fac --> PQ{{"BoostBinaryHeap / BoostFibonacciHeap /<br/>CustomBinaryHeap<br/>(PriorityQueue concept)"}}
         Fac --> Sink{{"VectorCommandSink (trace) /<br/>NullCommandSink (benchmark)"}}
         PQ --> Alg
@@ -103,6 +103,22 @@ JSON conventions:
 - Keys are camelCase. Ids are snake_case (`dijkstra`, `binary_heap`).
 - An infinite distance and a missing predecessor are both `null`.
 - Errors have the form `{"error": {"code", "message", "field?"}}`.
+
+## Duan et al. (BMSSP)
+
+`Duan<Q>` implements the recursive bounded multi-source shortest path procedure from arXiv 2504.17033. It is built in increments, and it currently has:
+
+- **No FindPivots.** Every source of a call is a pivot (P = S, W = S). So far it is only the divide and conquer, which costs about as much as Dijkstra: O(log n) per vertex.
+- **A plain heap as D.** Pull pops the batch, and insert is push or decrease-key. The heap is the template parameter `Q`, so the same three queues as for Dijkstra are benchmarked. The base case (a bounded Dijkstra) uses `Q` too.
+- **Benchmarks only.** There is no `Sink` and no step trace yet. The catalog lists it with `traceable: false`, so `POST /api/simulations` answers 400 on field `algorithm`, and the UI shows it as a *soon* tile in Visualize.
+
+Implementation notes:
+
+- **Parameters.** k = ⌊log^(1/3) n⌋, t = ⌊log^(2/3) n⌋ (both ≥ 1). The top level is L = ⌈⌈log₂ n⌉ / t⌉, so its budget k·2^(L·t) ≥ n and it never stops early. Tests pass smaller `DuanParameters` to force deep recursion on small graphs.
+- **One D per level.** Only one call per level is active at a time, so each level owns a preallocated queue, a vertex-indexed handle array and scratch buffers. A call resets only the handles it touched. Memory is (L + 1) · n handles; L is 3–4 for millions of vertices.
+- **Ties.** The paper assumes all path lengths are distinct. With equal distances, a literal implementation can loop forever: the base case returns an empty U, and its source is re-prepended again and again. Here, pull and the base case never split a group of equal keys, so everything returned lies strictly below the returned bound. A vertex and its predecessor (whose distance is ≤) always fall on the same side of a strict bound, so correctness holds. The cost is batches larger than M on graphs with many ties.
+- **Relaxation.** `≤` re-routes vertices that a lower level already improved (Remark 3.4). Predecessors change only on a strict improvement, which keeps the tree acyclic over zero-weight cycles.
+- **Stale entries.** A lower level can lower a distance while an upper level's D still holds the old key. After the upper level's relaxation pass, such a vertex is already complete, so pull drops entries whose key is above the current distance.
 
 ## Extending
 
