@@ -15,6 +15,7 @@ const RESIMULATE_DELAY_MS = 120;
 // N = vertices, M = edges, always upper case.
 export const ALGORITHM_META = {
   dijkstra: { icon: 'dijkstra', name: 'Dijkstra', label: 'Dijkstra', sub: 'O(M + N log N)' },
+  duan: { icon: 'bolt', name: 'Duan et al.', label: 'Duan', sub: 'O(M log<sup>2/3</sup> N)' },
 };
 export const QUEUE_META = {
   binary_heap: { icon: 'heap', name: 'Binary', label: 'Binary', sub: 'Boost' },
@@ -22,9 +23,7 @@ export const QUEUE_META = {
   custom_binary_heap: { icon: 'cpu', name: 'Binary', label: 'Custom Binary', sub: 'Custom' },
 };
 // Planned but not yet in the backend; shown disabled until the catalog lists them.
-export const PLANNED_ALGORITHMS = [
-  { id: 'duan', icon: 'bolt', name: 'Duan et al.', label: 'Duan', sub: 'O(M log<sup>2/3</sup> N)', soon: true },
-];
+export const PLANNED_ALGORITHMS = [];
 export const PLANNED_QUEUES = [];
 const GENERATOR_META = {
   random: { icon: 'random', name: 'Random' },
@@ -213,7 +212,8 @@ export class Visualizer {
 
   setCatalog(catalog, generators) {
     this.catalog = catalog;
-    if (!catalog.algorithms.some((a) => a.id === this.algorithm)) this.algorithm = catalog.algorithms[0]?.id ?? null;
+    const traceable = catalog.algorithms.filter((a) => a.traceable);
+    if (!traceable.some((a) => a.id === this.algorithm)) this.algorithm = traceable[0]?.id ?? null;
     this.renderAlgorithmTiles();
     this.renderQueueTiles();
     this.renderGeneratorTiles(generators.generators);
@@ -221,7 +221,8 @@ export class Visualizer {
   }
 
   renderAlgorithmTiles() {
-    const items = this.catalog.algorithms.map(describeAlgorithm);
+    // Benchmark-only algorithms (no step trace yet) show as "soon" tiles here.
+    const items = this.catalog.algorithms.map((a) => ({ ...describeAlgorithm(a), soon: !a.traceable }));
     for (const planned of PLANNED_ALGORITHMS) {
       if (items.length < 2 && !items.some((i) => i.id === planned.id)) items.push(planned);
     }
