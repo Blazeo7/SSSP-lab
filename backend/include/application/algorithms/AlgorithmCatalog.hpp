@@ -17,6 +17,7 @@ class AlgorithmCatalog {
   static const std::vector<AvailableQueue>& queues();
 
   static bool supports(AlgorithmType algorithm, PriorityQueueType queue);
+  static bool traceable(AlgorithmType algorithm);
 
   static std::optional<AlgorithmType> parseAlgorithm(std::string_view id);
   static std::optional<PriorityQueueType> parseQueue(std::string_view id);

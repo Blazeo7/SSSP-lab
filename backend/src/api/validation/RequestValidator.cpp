@@ -110,6 +110,9 @@ SimulationInput RequestValidator::validate(SimulationRequestDto dto) {
   input.config.algorithm = parseAlgorithm(dto.algorithm, "algorithm");
   input.config.queue = parseQueue(dto.queue, "queue");
   requireSupported(input.config.algorithm, input.config.queue, "queue");
+  if (!AlgorithmCatalog::traceable(input.config.algorithm)) {
+    throw ValidationError("algorithm", "has no visualization yet");
+  }
 
   validateGraph(dto.graph.graph);
   if (dto.source < 0 || dto.source >= dto.graph.graph.vertex_count) {

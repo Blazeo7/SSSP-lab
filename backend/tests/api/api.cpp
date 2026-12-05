@@ -69,7 +69,7 @@ TEST(RequestValidatorTest, BenchmarkDefaultsToAllVariants) {
   const Json body = Json::parse(R"({ "graph": { "type": "grid" }, "vertexCounts": [100] })");
   const auto config =
       sp::api::RequestValidator::validate(sp::api::BenchmarkRequestDto::fromJson(body));
-  EXPECT_EQ(config.variants.size(), 3u);
+  EXPECT_EQ(config.variants.size(), 6u);  // 2 algorithms x 3 queues
   EXPECT_EQ(config.repetitions, 5);
   EXPECT_EQ(config.threads, 1);
 }
@@ -94,6 +94,12 @@ TEST(RequestValidatorTest, BenchmarkRejectsOversizedGraph) {
   } catch (const sp::api::ValidationError& e) {
     EXPECT_EQ(e.field(), "vertexCounts[1]");
   }
+}
+
+TEST(RequestValidatorTest, SimulationRejectsUntraceableAlgorithm) {
+  Json body = lineGraphRequest();
+  body["algorithm"] = "duan";
+  EXPECT_EQ(validationField(body), "algorithm");
 }
 
 TEST(SimulationControllerTest, ReturnsStepsAndNullForUnreachable) {
@@ -144,7 +150,11 @@ TEST_F(ApiServerTest, EndToEnd) {
 
   auto catalog = cli.Get("/api/algorithms");
   ASSERT_TRUE(catalog);
-  EXPECT_EQ(Json::parse(catalog->body)["algorithms"][0]["id"], "dijkstra");
+  const Json algorithms = Json::parse(catalog->body)["algorithms"];
+  EXPECT_EQ(algorithms[0]["id"], "dijkstra");
+  EXPECT_EQ(algorithms[0]["traceable"], true);
+  EXPECT_EQ(algorithms[1]["id"], "duan");
+  EXPECT_EQ(algorithms[1]["traceable"], false);
 
   auto generated = cli.Post("/api/graphs/generate", R"({"type":"grid","vertexCount":9})",
                             "application/json");
@@ -164,7 +174,7 @@ TEST_F(ApiServerTest, EndToEnd) {
   ASSERT_TRUE(benchmark);
   ASSERT_EQ(benchmark->status, 200);
   const Json measured = Json::parse(benchmark->body);
-  EXPECT_EQ(measured["measurements"].size(), 3u);
+  EXPECT_EQ(measured["measurements"].size(), 6u);  // 2 algorithms x 3 queues
   EXPECT_EQ(measured["threads"], 1);  // one repetition needs one worker
 }
 

@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "domain/algorithms/dijkstra/Dijkstra.hpp"
+#include "domain/algorithms/duan/Duan.hpp"
 #include "domain/commands/CommandSink.hpp"
 #include "domain/priority_queue/BoostBinaryHeap.hpp"
 #include "domain/priority_queue/BoostFibonacciHeap.hpp"
@@ -39,6 +40,25 @@ std::unique_ptr<IAlgorithm> createDijkstra(const AlgorithmConfig& config,
   throw std::invalid_argument("Unsupported priority queue");
 }
 
+std::unique_ptr<IAlgorithm> createDuan(const AlgorithmConfig& config,
+                                       std::shared_ptr<const Graph> graph) {
+  switch (config.queue) {
+    case PriorityQueueType::BinaryHeap: {
+      using Queue = BoostBinaryHeap<QueueEntry, QueueEntryCompare>;
+      return std::make_unique<Duan<Queue>>(std::move(graph), Queue{}, config.source);
+    }
+    case PriorityQueueType::FibonacciHeap: {
+      using Queue = BoostFibonacciHeap<QueueEntry, QueueEntryCompare>;
+      return std::make_unique<Duan<Queue>>(std::move(graph), Queue{}, config.source);
+    }
+    case PriorityQueueType::CustomBinaryHeap: {
+      using Queue = CustomBinaryHeap<QueueEntry, QueueEntryCompare>;
+      return std::make_unique<Duan<Queue>>(std::move(graph), Queue{}, config.source);
+    }
+  }
+  throw std::invalid_argument("Unsupported priority queue");
+}
+
 template <typename Sink>
 std::unique_ptr<IAlgorithm> createAlgorithm(const AlgorithmConfig& config,
                                             std::shared_ptr<const Graph> graph,
@@ -46,6 +66,12 @@ std::unique_ptr<IAlgorithm> createAlgorithm(const AlgorithmConfig& config,
   switch (config.algorithm) {
     case AlgorithmType::Dijkstra:
       return createDijkstra(config, std::move(graph), std::move(sink));
+    case AlgorithmType::Duan:
+      if constexpr (Sink::enabled) {
+        throw std::invalid_argument("Duan has no step trace yet");
+      } else {
+        return createDuan(config, std::move(graph));
+      }
   }
   throw std::invalid_argument("Unsupported algorithm");
 }

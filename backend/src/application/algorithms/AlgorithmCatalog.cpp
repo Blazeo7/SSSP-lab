@@ -12,7 +12,15 @@ const std::vector<AvailableAlgorithm>& AlgorithmCatalog::algorithms() {
        "Dijkstra",
        {PriorityQueueType::BinaryHeap,
         PriorityQueueType::FibonacciHeap,
-        PriorityQueueType::CustomBinaryHeap}},
+        PriorityQueueType::CustomBinaryHeap},
+       true},
+      {AlgorithmType::Duan,
+       "duan",
+       "Duan et al. (BMSSP)",
+       {PriorityQueueType::BinaryHeap,
+        PriorityQueueType::FibonacciHeap,
+        PriorityQueueType::CustomBinaryHeap},
+       false},
   };
   return algorithms;
 }
@@ -30,6 +38,15 @@ bool AlgorithmCatalog::supports(AlgorithmType algorithm, PriorityQueueType queue
   for (const auto& entry : algorithms()) {
     if (entry.type == algorithm) {
       return std::ranges::find(entry.supported_queues, queue) != entry.supported_queues.end();
+    }
+  }
+  return false;
+}
+
+bool AlgorithmCatalog::traceable(AlgorithmType algorithm) {
+  for (const auto& entry : algorithms()) {
+    if (entry.type == algorithm) {
+      return entry.traceable;
     }
   }
   return false;

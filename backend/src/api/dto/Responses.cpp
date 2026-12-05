@@ -39,7 +39,10 @@ Json Responses::catalog() {
     for (auto queue : algorithm.supported_queues) {
       queues.push_back(AlgorithmCatalog::toId(queue));
     }
-    algorithms.push_back({{"id", algorithm.id}, {"name", algorithm.name}, {"queues", queues}});
+    algorithms.push_back({{"id", algorithm.id},
+                          {"name", algorithm.name},
+                          {"queues", queues},
+                          {"traceable", algorithm.traceable}});
   }
 
   Json queues = Json::array();
