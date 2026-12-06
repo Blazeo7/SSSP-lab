@@ -45,6 +45,7 @@ Duan<Q>::Duan(std::shared_ptr<const Graph> graph, Q queue, int source, DuanParam
       source_(source),
       parameters_(parameters),
       levels_(duan_detail::levelsFor(graph_->vertex_count(), parameters.t)),
+      vertices_(graph_->vertex_count()),
       distances_(graph_->vertex_count(), INF),
       predecessors_(graph_->vertex_count(), -1),
       batch_queues_(static_cast<std::size_t>(levels_), BatchQueue(graph_->vertex_count())),
@@ -53,8 +54,7 @@ Duan<Q>::Duan(std::shared_ptr<const Graph> graph, Q queue, int source, DuanParam
       batches_(levels_ + 1),
       prepends_(levels_ + 1),
       reached_(levels_ + 1),
-      complete_(graph_->vertex_count(), false),
-      marks_(graph_->vertex_count()) {
+      complete_(graph_->vertex_count(), false) {
   const std::size_t vertex_count = static_cast<std::size_t>(graph_->vertex_count());
 
   if (source < 0 || static_cast<std::size_t>(source) >= vertex_count) {
@@ -74,8 +74,7 @@ Duan<Q>::Duan(Graph graph, Q queue, int source)
 template <PriorityQueue Q>
 void Duan<Q>::reset() {
   // Every call empties its own queue on exit, so the queues and handles are already empty.
-  std::fill(distances_.begin(), distances_.end(), INF);
-  std::fill(predecessors_.begin(), predecessors_.end(), -1);
+  std::fill(vertices_.begin(), vertices_.end(), Vertex{});
   completed_.clear();
   std::fill(complete_.begin(), complete_.end(), false);
   finished_ = false;
@@ -101,9 +100,14 @@ template <PriorityQueue Q>
 void Duan<Q>::runFast() {
   reset();
 
-  distances_[source_] = 0.0;
+  vertices_[source_].distance = 0.0;
   const int sources[] = {source_};
   bmssp(levels_, INF, sources);
+
+  for (std::size_t v = 0; v < vertices_.size(); ++v) {
+    distances_[v] = vertices_[v].distance;
+    predecessors_[v] = vertices_[v].predecessor;
+  }
 
   finished_ = true;
 }
@@ -147,7 +151,7 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
 
   findPivots(level, bound, sources);
   for (const int x : pivots_) {
-    queue.insert(x, distances_[x]);
+    queue.insert(x, vertices_[x].distance);
   }
 
   const std::size_t limit = budget(level);
@@ -175,15 +179,15 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
       const int u = completed_[i];
       for (const Edge& edge : graph_->neighbors(u)) {
         const int v = edge.to;
-        const double candidate = distances_[u] + edge.weight;
+        const double candidate = vertices_[u].distance + edge.weight;
 
         // `<=` re-routes vertices that a lower level already improved (Remark 3.4).
-        if (candidate > distances_[v]) {
+        if (candidate > vertices_[v].distance) {
           continue;
         }
-        if (candidate < distances_[v]) {
-          distances_[v] = candidate;
-          predecessors_[v] = u;
+        if (candidate < vertices_[v].distance) {
+          vertices_[v].distance = candidate;
+          vertices_[v].predecessor = u;
         }
 
         if (candidate >= batch_bound && candidate < bound) {
@@ -196,14 +200,14 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
 
     // Batch sources the child left incomplete are still below everything in D.
     for (const int x : batch) {
-      if (distances_[x] >= reached && distances_[x] < batch_bound) {
+      if (vertices_[x].distance >= reached && vertices_[x].distance < batch_bound) {
         prepend.push_back(x);
       }
     }
     prepend_entries_.clear();
     for (const int v : prepend) {
-      if (distances_[v] >= reached) {
-        prepend_entries_.push_back({v, distances_[v]});
+      if (vertices_[v].distance >= reached) {
+        prepend_entries_.push_back({v, vertices_[v].distance});
       }
     }
     queue.batchPrepend(prepend_entries_);
@@ -213,7 +217,7 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
   // vertex already complete is in this U, or was completed (and its edges relaxed) before this
   // call; checking the flag avoids re-marking all of U on every level.
   for (const int x : reached_[level]) {
-    if (distances_[x] < result && !complete_[x]) {
+    if (vertices_[x].distance < result && !complete_[x]) {
       complete(x);
     }
   }
@@ -237,7 +241,7 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
 
   const std::uint64_t in_reached = ++epoch_;
   for (const int x : sources) {
-    marks_[x].reached = in_reached;
+    vertices_[x].reached = in_reached;
     reached.push_back(x);
   }
 
@@ -252,14 +256,14 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
     for (const int u : round_previous_) {
       for (const Edge& edge : graph_->neighbors(u)) {
         const int v = edge.to;
-        const double candidate = distances_[u] + edge.weight;
+        const double candidate = vertices_[u].distance + edge.weight;
 
-        if (candidate > distances_[v]) {
+        if (candidate > vertices_[v].distance) {
           continue;
         }
-        if (candidate < distances_[v]) {
-          distances_[v] = candidate;
-          predecessors_[v] = u;
+        if (candidate < vertices_[v].distance) {
+          vertices_[v].distance = candidate;
+          vertices_[v].predecessor = u;
         }
         if (candidate >= bound) {
           continue;
@@ -267,12 +271,12 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
 
         // A vertex improved again in a later round must relax its edges again, so the rounds
         // deduplicate separately from W.
-        if (marks_[v].other != in_round) {
-          marks_[v].other = in_round;
+        if (vertices_[v].other != in_round) {
+          vertices_[v].other = in_round;
           round_current_.push_back(v);
         }
-        if (marks_[v].reached != in_reached) {
-          marks_[v].reached = in_reached;
+        if (vertices_[v].reached != in_reached) {
+          vertices_[v].reached = in_reached;
           reached.push_back(v);
         }
       }
@@ -290,7 +294,7 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
   // k = 2: at the root's first tight child).
   for (const int root : sources) {
     const std::uint64_t visited = ++epoch_;
-    marks_[root].other = visited;
+    vertices_[root].other = visited;
     stack_.assign(1, root);
     std::size_t count = 1;
 
@@ -300,9 +304,9 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
 
       for (const Edge& edge : graph_->neighbors(u)) {
         const int v = edge.to;
-        if (marks_[v].reached == in_reached && marks_[v].other != visited &&
-            distances_[u] + edge.weight == distances_[v]) {
-          marks_[v].other = visited;
+        if (vertices_[v].reached == in_reached && vertices_[v].other != visited &&
+            vertices_[u].distance + edge.weight == vertices_[v].distance) {
+          vertices_[v].other = visited;
           stack_.push_back(v);
           if (++count >= k) {
             break;
@@ -326,7 +330,7 @@ double Duan<Q>::baseCase(double bound, std::span<const int> sources) {
   auto& queue = base_queue_;
 
   for (const int x : sources) {
-    baseInsert(x, distances_[x]);
+    baseInsert(x, vertices_[x].distance);
   }
 
   const std::size_t limit = static_cast<std::size_t>(parameters_.k) + 1;
@@ -344,21 +348,21 @@ double Duan<Q>::baseCase(double bound, std::span<const int> sources) {
     const int u = static_cast<int>(entry.nodeId);
     base_handles_[u].reset();
 
-    marks_[u].other = popped_here;
+    vertices_[u].other = popped_here;
     complete(u);
     ++popped;
     last = entry.priority;
 
     for (const Edge& edge : graph_->neighbors(u)) {
       const int v = edge.to;
-      const double candidate = distances_[u] + edge.weight;
+      const double candidate = vertices_[u].distance + edge.weight;
 
-      if (marks_[v].other == popped_here || candidate > distances_[v] || candidate >= bound) {
+      if (vertices_[v].other == popped_here || candidate > vertices_[v].distance || candidate >= bound) {
         continue;
       }
-      if (candidate < distances_[v]) {
-        distances_[v] = candidate;
-        predecessors_[v] = u;
+      if (candidate < vertices_[v].distance) {
+        vertices_[v].distance = candidate;
+        vertices_[v].predecessor = u;
       }
       baseInsert(v, candidate);
     }

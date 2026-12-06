@@ -62,6 +62,20 @@ class Duan : public IAlgorithm {
   DuanParameters parameters_;
   int levels_;
 
+  // Everything the relaxation loops read or write per vertex, in one 32-byte record, so touching a
+  // vertex costs one cache miss instead of one per array. `mark == epoch` means "v is in the set"
+  // and a new epoch empties the set in O(1): `reached` is W during FindPivots, `other` serves
+  // short-lived sets (one Bellman-Ford round, one pivot search, one base case).
+  struct alignas(32) Vertex {
+    double distance{INF};
+    int predecessor{-1};
+    std::uint64_t reached{0};
+    std::uint64_t other{0};
+  };
+  std::vector<Vertex> vertices_;
+  std::uint64_t epoch_{0};
+
+  // The result, copied out of `vertices_` when a run ends (IAlgorithm returns vectors).
   std::vector<double> distances_;
   std::vector<int> predecessors_;
 
@@ -92,17 +106,6 @@ class Duan : public IAlgorithm {
   std::vector<int> completed_;
   // One bit per vertex, so it stays in cache.
   std::vector<bool> complete_;
-
-  // Set membership by epoch: `mark == epoch` means "v is in the set", and a new epoch empties the
-  // set in O(1). `reached` is W during FindPivots; `other` serves short-lived sets (one
-  // Bellman-Ford round, one pivot search, one base case). Both marks of a vertex
-  // share a cache line, because FindPivots checks them together for every edge.
-  struct Marks {
-    std::uint64_t reached{0};
-    std::uint64_t other{0};
-  };
-  std::vector<Marks> marks_;
-  std::uint64_t epoch_{0};
 
   bool finished_{false};
 
