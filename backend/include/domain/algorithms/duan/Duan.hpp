@@ -90,6 +90,8 @@ class Duan : public IAlgorithm {
 
   // Each call appends the vertices it completes (U); a caller's U_i is the range after its mark.
   std::vector<int> completed_;
+  // One bit per vertex, so it stays in cache.
+  std::vector<bool> complete_;
 
   // Set membership by epoch: `marks[v] == epoch` means "v is in the set", and a new epoch empties
   // the set in O(1). `in_reached_` is W during FindPivots; `marks_` serves short-lived sets (one

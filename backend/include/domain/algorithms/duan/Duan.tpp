@@ -53,6 +53,7 @@ Duan<Q>::Duan(std::shared_ptr<const Graph> graph, Q queue, int source, DuanParam
       batches_(levels_ + 1),
       prepends_(levels_ + 1),
       reached_(levels_ + 1),
+      complete_(graph_->vertex_count(), false),
       in_reached_(graph_->vertex_count(), 0),
       marks_(graph_->vertex_count(), 0) {
   const std::size_t vertex_count = static_cast<std::size_t>(graph_->vertex_count());
@@ -77,6 +78,7 @@ void Duan<Q>::reset() {
   std::fill(distances_.begin(), distances_.end(), INF);
   std::fill(predecessors_.begin(), predecessors_.end(), -1);
   completed_.clear();
+  std::fill(complete_.begin(), complete_.end(), false);
   finished_ = false;
 }
 
@@ -158,6 +160,13 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
 
   while (completed_.size() - start < limit && !queue.empty()) {
     const double batch_bound = queue.pull(batch);
+    // Completed vertices stay in upper levels' D (erasing them from every level on completion
+    // costs L cache misses each); they are dropped here instead. An empty batch is done.
+    std::erase_if(batch, [this](int v) { return complete_[v]; });
+    if (batch.empty()) {
+      result = std::min(batch_bound, bound);
+      continue;
+    }
     const std::size_t mark = completed_.size();
     const double reached = bmssp(level - 1, batch_bound, batch);
     result = std::min(reached, bound);
@@ -375,15 +384,13 @@ void Duan<Q>::baseInsert(int vertex, double key) {
   }
 }
 
-// A completed vertex leaves every level's D instead of being pulled again. It was completed inside
-// each of those calls after it entered their D, so each of them relaxes its edges from U anyway.
-// Other entries keep their key even if a lower level lowered the distance since, as in the paper.
+// A completed vertex is never pulled again: each call that still holds it in D completed it after
+// it entered that D, so the call relaxes its edges from U anyway. Other entries keep their key even
+// if a lower level lowered the distance since, as in the paper.
 template <PriorityQueue Q>
 void Duan<Q>::complete(int vertex) {
   completed_.push_back(vertex);
-  for (auto& queue : batch_queues_) {
-    queue.erase(vertex);
-  }
+  complete_[vertex] = true;
 }
 
 // A call at level l stops after completing k * 2^(l * t) vertices.
