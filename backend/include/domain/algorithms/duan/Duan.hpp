@@ -26,7 +26,7 @@ struct DuanParameters {
 };
 
 // Duan et al. (arXiv 2504.17033): recursive bounded multi-source shortest paths (BMSSP).
-// Current increment: no FindPivots (P = S) and D is a plain priority queue `Q`.
+// Current increment: FindPivots shrinks each call's frontier; D is a plain priority queue `Q`.
 //
 // Ties: the paper assumes distinct path lengths. Here, batches never split a group of equal keys,
 // so every returned vertex is strictly below the returned bound.
@@ -71,15 +71,27 @@ class Duan : public IAlgorithm {
   // Vertices pushed into a level's queue, so its handles are reset in O(touched), not O(n).
   std::vector<std::vector<int>> touched_;
 
-  // Per level: the batch pulled from D (the sources of the call one level down) and K.
+  // Per level: the batch pulled from D (the sources of the call one level down), K, and the set W
+  // that FindPivots reached (added to U at the end of the call).
   std::vector<std::vector<int>> batches_;
   std::vector<std::vector<int>> prepends_;
+  std::vector<std::vector<int>> reached_;
+
+  // FindPivots scratch. It runs to completion before any recursion, so one set is enough.
+  std::vector<int> pivots_;
+  std::vector<int> round_previous_;
+  std::vector<int> round_current_;
+  std::vector<int> stack_;
 
   // Each call appends the vertices it completes (U); a caller's U_i is the range after its mark.
   std::vector<int> completed_;
+  std::vector<bool> complete_;
 
-  // Marks the vertices popped in the current base case.
-  std::vector<std::uint64_t> base_epoch_;
+  // Set membership by epoch: `marks[v] == epoch` means "v is in the set", and a new epoch empties
+  // the set in O(1). `in_reached_` is W during FindPivots; `marks_` serves short-lived sets (one
+  // Bellman-Ford round, one pivot search, one base case, one call's U).
+  std::vector<std::uint64_t> in_reached_;
+  std::vector<std::uint64_t> marks_;
   std::uint64_t epoch_{0};
 
   bool finished_{false};
@@ -87,11 +99,13 @@ class Duan : public IAlgorithm {
   void reset();
 
   double bmssp(int level, double bound, std::span<const int> sources);
+  void findPivots(int level, double bound, std::span<const int> sources);
   double baseCase(double bound, std::span<const int> sources);
   double pull(int level, std::size_t count, double bound);
 
   void insert(int level, int vertex, double key);
-  void dropStale(int level);
+  void complete(int vertex);
+  void dropCompleted(int level);
   void clearLevel(int level);
 
   [[nodiscard]] std::size_t budget(int level) const noexcept;

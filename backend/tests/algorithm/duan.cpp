@@ -170,11 +170,18 @@ TEST(DuanTest, RepeatedRunsGiveTheSameResult) {
   expect_close(algorithm.distances(), first);
 }
 
-// Small k and t force several levels and early stops even on small graphs.
+// Small k and t force several levels, early stops and FindPivots overflows on small graphs.
 template <typename Q>
 void sweep() {
+  // k = 1 makes every source with an edge a pivot; larger k drops sources in FindPivots.
   const std::optional<sp::DuanParameters> settings[] = {
-      std::nullopt, sp::DuanParameters{1, 1}, sp::DuanParameters{2, 1}, sp::DuanParameters{2, 2}};
+      std::nullopt,
+      sp::DuanParameters{1, 1},
+      sp::DuanParameters{2, 1},
+      sp::DuanParameters{2, 2},
+      sp::DuanParameters{3, 1},
+      sp::DuanParameters{4, 2},
+  };
 
   for (auto type : {sp::GraphGeneratorType::Random, sp::GraphGeneratorType::Grid,
                     sp::GraphGeneratorType::Complete}) {
