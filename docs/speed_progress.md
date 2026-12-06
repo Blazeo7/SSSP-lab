@@ -32,8 +32,11 @@ Duan with our custom heap, in ms (lower is better). The ratio is Duan / Dijkstra
 | 5 | Completion flag instead of erasing from every level | `5dc1c1d` | 782 | 804 | 272 | 1.16× |
 | 6 | Both epoch marks in one cache line | `de1b335` | 773 | 790 | 271 | 1.14× |
 | 7 | `BatchQueue` block lists in vectors | `51e6d2a` | 763 | 799 | 271 | 1.12× |
+| 8 | Shorter pivot search, W union via the flag | `5f86f15` | 767 | 782 | 271 | 1.14× |
+| 9 | Per-vertex state in one 32-byte record | `6793d2f` | 768 | 794 | 275 | 1.13× |
+| 10 | CSR adjacency (helps Dijkstra too) | `1f19246` | 745 | 752 | 248 | 1.19× |
 
-Dijkstra (custom heap) measured in the same runs: 674–686 ms (random, int), 708–757 ms (random, float), 174–190 ms (grid).
+Dijkstra (custom heap) measured in the same runs, steps 1–9: 674–686 ms (random, int), 708–757 ms (random, float), 174–190 ms (grid). From step 10 the graph is CSR, which made Dijkstra itself faster: 624, 652 and 162 ms. That's why the ratio rose in step 10 even though Duan got faster.
 
 Duan with the Boost heaps, random graph with integer weights, in ms:
 
@@ -46,6 +49,9 @@ Duan with the Boost heaps, random graph with integer weights, in ms:
 | 5 | 775 | 762 |
 | 6 | 770 | 786 |
 | 7 | 760 | 763 |
+| 8 | 771 | 770 |
+| 9 | 777 | 778 |
+| 10 | 722 | 745 |
 
 From step 3 on, the heap is used only in the base case, so the three Duan variants converge.
 
@@ -93,6 +99,44 @@ D became the paper's block-based structure (Lemma 3.3). `Q` drives only the base
 - **The change:** D1 was a `std::set` (one node allocated per block) and D0 a `std::deque`. Both are now vectors stored back to front, so taking the front block is `pop_back()`, and their capacity survives across runs. D1 never held more than about 100 blocks at 10⁶ vertices, so shifting the vector on a split insert is cheap.
 - **Result:** allocations per timed run went from 1,278 to 485 (counted with a replaced `operator new`). The remaining 485 come from recycled block vectors growing when a block is refilled with more entries than its last use held, about 6 MB of reallocation, under 1 ms. Speed did not change measurably: allocations were never a significant cost after the warm-up run. The Boost variants still do about 16,000 allocations per run, from the Boost heaps' own nodes in the base case.
 
+### 8. Shorter pivot search, W union via the flag (`5f86f15`)
+
+An audit with counters showed two pieces of redundant work:
+
+- **The pivot search** counted a vertex when it popped it, and then scanned its edges. So it scanned the k-th vertex's edges after the answer ("reaches k vertices, so it's a pivot") was already known, about 1·m edge visits per run. It now counts vertices when it discovers them and stops at the k-th; with k = 2 that is the root's first tight child.
+- **The W union** stamped every vertex of the call's U to deduplicate, and on every level. That was 1.1 M (random) and 2.1 M (grid) random writes per run. The completion flag from step 5 answers the same question.
+- **Result:** no measurable change. Both touched data the Bellman-Ford rounds had just loaded, so it was still in cache. The lesson: what costs time here is *cold* cache misses, not instruction or edge counts.
+
+### 9. Per-vertex state in one 32-byte record (`6793d2f`)
+
+- **The change:** distance, predecessor and the two epoch marks were separate arrays, so a relaxation in the Bellman-Ford rounds touched two to three cache lines per vertex. They are now one 32-byte record, and the results are copied out when the run ends.
+- **Result:** no measurable change. Most of these lines were already fetched together, and the cold misses are on the vertex itself, which needs one miss either way.
+
+### 10. CSR adjacency (`1f19246`)
+
+- **Evidence:** callgrind with cache simulation (12 MB last-level cache, one run at 10⁶ vertices) compared both algorithms:
+
+  | | Instructions | LL data read misses | Branch mispredicts |
+  |---|---|---|---|
+  | Dijkstra | 724 M | 8.7 M | 12.3 M |
+  | Duan | 782 M | 13.2 M | 11.9 M |
+
+  Duan does only 8% more instructions, but has 51% more last-level read misses. By source line:
+  - 35% come from reading a neighbour's vertex record;
+  - 20% from reading the edge itself;
+  - **12.7% from the `std::vector` header of each adjacency list.** `Graph` was a `std::vector<std::vector<Edge>>`, so reaching a vertex's edges read a 24-byte header and then a separately allocated buffer: two misses.
+- **The change:** `Graph::finalize()` packs the edges into one array with an offsets array (compressed sparse row). `neighbors()` is now an inline `std::span`; before it was an out-of-line call with a bounds check, paid on every vertex expansion.
+- **Result:** Duan −3% on random graphs and −10% on the grid. Dijkstra gained more (−8% and −12%). Each of its relaxations was dominated by the adjacency misses, while more of Duan's repeated relaxations hit data already in cache. The comparison stays fair because the graph is shared input.
+
+### Considered and rejected: `BatchQueue` locations in the vertex record
+
+Reading `locations_[v]` in `BatchQueue::insert` causes about 7% of the read misses. Moving it into the vertex record, already in cache at that point, would need one location slot per vertex, so a vertex could be in only one level's D at a time. That is not safe:
+- When a lower call stops early on its budget, it clears its D and can leave the vertex incomplete.
+- The predecessor that routed the vertex already relaxed its edge long before, so nothing would put the vertex back.
+- The paper keeps the stale entry in the upper level's D exactly as this safety net.
+
+One location per level inside a 64-byte record would work for L ≤ 5. But it doubles the record size, needs a fallback for larger L (the tests use t = 1), and would save at most about 7% of the misses.
+
 ## Where the time goes now
 
 Phase times for one run on the random graph with integer weights, measured at step 4 with timers in a scratch copy:
@@ -104,6 +148,8 @@ Phase times for one run on the random graph with integer weights, measured at st
 | `BatchQueue::pull` | ~55 |
 | Adding W to U | ~48 |
 | Base case | ~4 |
+
+Edge visits per run, counted at step 8: relaxing from U 1.1·m (2.1·m on the grid), Bellman-Ford 1.05·m, and the pivot search up to 1·m (less after step 8). Dijkstra visits each edge once.
 
 Most of the remaining gap to Dijkstra is built into the algorithm:
 
