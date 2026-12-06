@@ -3,7 +3,7 @@
 Single-source shortest paths: step-by-step visualization and benchmarks.
 GAL school project that checks a recent claim of beating Dijkstra's time bound.
 
-- **Algorithms:** Dijkstra; Duan et al. (benchmarks only, still without FindPivots and the block-based queue)
+- **Algorithms:** Dijkstra; Duan et al. (benchmarks only, still without the block-based queue)
 - **Priority queues:** our own indexed binary heap, Boost binary heap, Boost Fibonacci heap
 
 ## Run

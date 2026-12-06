@@ -108,7 +108,7 @@ JSON conventions:
 
 `Duan<Q>` implements the recursive bounded multi-source shortest path procedure from arXiv 2504.17033. It is built in increments, and it currently has:
 
-- **No FindPivots.** Every source of a call is a pivot (P = S, W = S). So far it is only the divide and conquer, which costs about as much as Dijkstra: O(log n) per vertex.
+- **FindPivots.** Each call runs k Bellman-Ford rounds from its sources below its bound, collecting the reached set W. If W grows beyond k·|S|, every source stays a pivot. Otherwise only sources that reach at least k vertices of W over tight edges become pivots and go into D. The short trees of the other sources are already complete after the rounds, and they join U at the end of the call (U ∪ {x ∈ W : d[x] < B'}).
 - **A plain heap as D.** Pull pops the batch, and insert is push or decrease-key. The heap is the template parameter `Q`, so the same three queues as for Dijkstra are benchmarked. The base case (a bounded Dijkstra) uses `Q` too.
 - **Benchmarks only.** There is no `Sink` and no step trace yet. The catalog lists it with `traceable: false`, so `POST /api/simulations` answers 400 on field `algorithm`, and the UI shows it as a *soon* tile in Visualize.
 
@@ -118,7 +118,9 @@ Implementation notes:
 - **One D per level.** Only one call per level is active at a time, so each level owns a preallocated queue, a vertex-indexed handle array and scratch buffers. A call resets only the handles it touched. Memory is (L + 1) · n handles; L is 3–4 for millions of vertices.
 - **Ties.** The paper assumes all path lengths are distinct. With equal distances, a literal implementation can loop forever: the base case returns an empty U, and its source is re-prepended again and again. Here, pull and the base case never split a group of equal keys, so everything returned lies strictly below the returned bound. A vertex and its predecessor (whose distance is ≤) always fall on the same side of a strict bound, so correctness holds. The cost is batches larger than M on graphs with many ties.
 - **Relaxation.** `≤` re-routes vertices that a lower level already improved (Remark 3.4). Predecessors change only on a strict improvement, which keeps the tree acyclic over zero-weight cycles.
-- **Stale entries.** A lower level can lower a distance while an upper level's D still holds the old key. After the upper level's relaxation pass, such a vertex is already complete, so pull drops entries whose key is above the current distance.
+- **Pivots with ties.** The paper's tight edges form a forest because paths are unique. With ties they form a DAG, so each source does its own depth-first search over tight edges inside W, capped at k vertices. A vertex may count for several sources, which can only add pivots. This is still correct: if a vertex x is incomplete, its shortest path from the last source r has at least k vertices after r. The rounds gave all of them their final distances inside W, so r reaches k of them over tight edges and is a pivot. The cost is that |P| ≤ |W|/k may not hold on graphs with many ties.
+- **Out-of-date entries.** A lower level can lower a distance while an upper level's D still holds the old key. Pull drops an entry only if the vertex is already complete; such a vertex was completed inside the current call, so this level has already relaxed its edges. Every other entry keeps its old key, as in the paper.
+- **Sets by epoch.** W, the vertices of one Bellman-Ford round, the pops of one base case and one call's U are stamped arrays: `marks[v] == epoch` means "in the set", and a new epoch empties it in O(1). A vertex improved again in a later round has to relax its edges again, so each round has its own stamp, separate from W.
 
 ## Extending
 

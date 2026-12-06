@@ -18,7 +18,7 @@ The application has two uses:
 1. **Step-by-step visualization** of an algorithm on a small graph.
 2. **Benchmarks** that compare (algorithm × priority queue) variants on generated graphs of growing size.
 
-Two algorithms are planned. Dijkstra is complete. Duan et al. (BMSSP, arXiv 2504.17033) is being built in increments: so far it is benchmark-only, without FindPivots and with a plain heap as D. A C++20 backend serves a REST API to a separate UI. All backend code lives in namespace `sp` (the API layer is in `sp::api`).
+Two algorithms are planned. Dijkstra is complete. Duan et al. (BMSSP, arXiv 2504.17033) is being built in increments: so far it is benchmark-only, with FindPivots but with a plain heap as D. A C++20 backend serves a REST API to a separate UI. All backend code lives in namespace `sp` (the API layer is in `sp::api`).
 
 ## Build & test
 
@@ -84,5 +84,7 @@ Key design points that span several files:
 - **Duan (BMSSP)** lives in `domain/algorithms/duan/`. It is plain recursion (depth ≈ log^(1/3) n) with one queue, one handle array and scratch buffers per level, because at most one call per level is active at a time.
   - Defaults are k = ⌊log^(1/3) n⌋ and t = ⌊log^(2/3) n⌋. Tests override them with `DuanParameters` (e.g. k=2, t=1) to force deep recursion on small graphs.
   - Ties: the paper assumes distinct path lengths. Pull and the base case never split a group of equal keys, and all bounds are strict. Predecessors change only on strict improvement, while `≤` still re-routes vertices (Remark 3.4).
-  - Stale D entries (key above the current distance) belong to vertices a lower level already completed, and they are dropped on pull.
+  - FindPivots counts each source's tight-edge reach inside W, capped at k. Ties make the tight edges a DAG rather than a forest, so a vertex can count for several sources. That only adds pivots, so the |P| ≤ |W|/k bound can be exceeded on graphs with many ties.
+  - Pull drops entries of already completed vertices. An entry whose key a lower level has since lowered stays in D with its old key, as in the paper.
+  - Set membership (W, one Bellman-Ford round, one base case, one call's U) uses epoch-stamped arrays, so emptying a set costs O(1).
 - **Graph** is an adjacency list. `add_edge` rejects negative or non-finite weights. Undirected graphs store both directions but count the edge once.
