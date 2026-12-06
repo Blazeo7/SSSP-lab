@@ -109,17 +109,25 @@ JSON conventions:
 `Duan<Q>` implements the recursive bounded multi-source shortest path procedure from arXiv 2504.17033. It is built in increments, and it currently has:
 
 - **FindPivots.** Each call runs k Bellman-Ford rounds from its sources below its bound, collecting the reached set W. If W grows beyond k·|S|, every source stays a pivot. Otherwise only sources that reach at least k vertices of W over tight edges become pivots and go into D. The short trees of the other sources are already complete after the rounds, and they join U at the end of the call (U ∪ {x ∈ W : d[x] < B'}).
-- **A plain heap as D.** Pull pops the batch, and insert is push or decrease-key. The heap is the template parameter `Q`, so the same three queues as for Dijkstra are benchmarked. The base case (a bounded Dijkstra) uses `Q` too.
+- **`BatchQueue` as D** (`domain/priority_queue/BatchQueue.hpp`), the block-based structure from Lemma 3.3. It is not swappable. The template parameter `Q` is only the heap of the base case, a bounded Dijkstra, so the three Duan variants differ only there.
 - **Benchmarks only.** There is no `Sink` and no step trace yet. The catalog lists it with `traceable: false`, so `POST /api/simulations` answers 400 on field `algorithm`, and the UI shows it as a *soon* tile in Visualize.
 
 Implementation notes:
 
 - **Parameters.** k = ⌊log^(1/3) n⌋, t = ⌊log^(2/3) n⌋ (both ≥ 1). The top level is L = ⌈⌈log₂ n⌉ / t⌉, so its budget k·2^(L·t) ≥ n and it never stops early. Tests pass smaller `DuanParameters` to force deep recursion on small graphs.
-- **One D per level.** Only one call per level is active at a time, so each level owns a preallocated queue, a vertex-indexed handle array and scratch buffers. A call resets only the handles it touched. Memory is (L + 1) · n handles; L is 3–4 for millions of vertices.
+- **One D per level.** Only one call per level is active at a time, so each level ≥ 1 owns a preallocated `BatchQueue` (with a vertex → location map) and scratch buffers. `reset(M, B)` starts a call and `clear()` ends it. The base case has one `Q` with a handle array and resets only the handles it touched. Memory is L · n locations plus n handles; L is 3–4 for millions of vertices.
 - **Ties.** The paper assumes all path lengths are distinct. With equal distances, a literal implementation can loop forever: the base case returns an empty U, and its source is re-prepended again and again. Here, pull and the base case never split a group of equal keys, so everything returned lies strictly below the returned bound. A vertex and its predecessor (whose distance is ≤) always fall on the same side of a strict bound, so correctness holds. The cost is batches larger than M on graphs with many ties.
 - **Relaxation.** `≤` re-routes vertices that a lower level already improved (Remark 3.4). Predecessors change only on a strict improvement, which keeps the tree acyclic over zero-weight cycles.
 - **Pivots with ties.** The paper's tight edges form a forest because paths are unique. With ties they form a DAG, so each source does its own depth-first search over tight edges inside W, capped at k vertices. A vertex may count for several sources, which can only add pivots. This is still correct: if a vertex x is incomplete, its shortest path from the last source r has at least k vertices after r. The rounds gave all of them their final distances inside W, so r reaches k of them over tight edges and is a pivot. The cost is that |P| ≤ |W|/k may not hold on graphs with many ties.
-- **Out-of-date entries.** A lower level can lower a distance while an upper level's D still holds the old key. Pull drops an entry only if the vertex is already complete; such a vertex was completed inside the current call, so this level has already relaxed its edges. Every other entry keeps its old key, as in the paper.
+- **Out-of-date entries.** A lower level can lower a distance while an upper level's D still holds the old key. Such an entry keeps its old key, as in the paper. A vertex that becomes complete is erased from every level's D, though: each of those calls completed it after it entered their D, so they relax its edges from U anyway.
+
+### `BatchQueue`
+
+- **Layout.** Entries live in blocks of about M. Blocks are ordered (every key ≤ every key of the next block); entries inside a block are not.
+  - **D0** is a deque of blocks from `batchPrepend`, smallest first. The caller guarantees prepended keys are below everything in the queue. A batch of up to M entries becomes one block; a larger one is split at medians into blocks of ⌈M/2⌉.
+  - **D1** holds blocks filled by `insert`, in a `std::set` keyed by (upper bound, block). Insert goes into the first block whose bound is ≥ the key. A block over M entries is split at its median. Keys equal to the median stay on one side, so keys in a later block are strictly above the earlier block's bound and bounds stay distinct.
+  - A vertex → (block, index) map keeps one entry per vertex with its smallest key and makes `erase` O(1). Emptied blocks are dropped lazily when they reach the front.
+- **Pull.** It takes blocks from the front of D0 and D1 until each side gives at least M entries, since the M smallest overall must lie there. It selects them with `nth_element`, and puts the rest back at the front of the sequence each entry came from. It then also takes any entry equal to the largest key taken (the tie rule), and returns the smallest remaining key, or the bound if the queue is empty.
 - **Sets by epoch.** W, the vertices of one Bellman-Ford round, the pops of one base case and one call's U are stamped arrays: `marks[v] == epoch` means "in the set", and a new epoch empties it in O(1). A vertex improved again in a later round has to relax its edges again, so each round has its own stamp, separate from W.
 
 ## Extending
@@ -129,7 +137,7 @@ Implementation notes:
   2. Add an entry in `AlgorithmCatalog`.
   3. Add a case in `AlgorithmFactory::createAlgorithm`.
   4. Map its event actions in `Responses::step`.
-- **New queue:**
+- **New queue** (for Dijkstra and the Duan base case):
   1. Implement the `PriorityQueue` concept.
   2. Add a value to `PriorityQueueType`.
   3. Add an entry in `AlgorithmCatalog`.

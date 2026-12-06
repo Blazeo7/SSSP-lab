@@ -18,7 +18,7 @@ The application has two uses:
 1. **Step-by-step visualization** of an algorithm on a small graph.
 2. **Benchmarks** that compare (algorithm × priority queue) variants on generated graphs of growing size.
 
-Two algorithms are planned. Dijkstra is complete. Duan et al. (BMSSP, arXiv 2504.17033) is being built in increments: so far it is benchmark-only, with FindPivots but with a plain heap as D. A C++20 backend serves a REST API to a separate UI. All backend code lives in namespace `sp` (the API layer is in `sp::api`).
+Two algorithms are planned. Dijkstra is complete. Duan et al. (BMSSP, arXiv 2504.17033) is being built in increments: it has FindPivots and the block-based `BatchQueue` as D, but no step trace yet (benchmark-only). A C++20 backend serves a REST API to a separate UI. All backend code lives in namespace `sp` (the API layer is in `sp::api`).
 
 ## Build & test
 
@@ -73,7 +73,7 @@ Key design points that span several files:
   - `Duan<Q>` has no `Sink` yet. Its catalog entry has `traceable = false`, so `RequestValidator` rejects simulations for it and the factory throws if asked for a traced instance.
   - To add a queue: update `PriorityQueueType`, `AlgorithmCatalog` and the factory.
 - **The `PriorityQueue` concept** (`domain/priority_queue/PriorityQueueConcept.hpp`) is the contract every queue must satisfy: `Value`/`Handle` types, `push` returning a handle, `pop` returning a value, `decreaseKey(handle, priority)`, and `clear`.
-  - Dijkstra requires `Q::Value == QueueEntry`.
+  - Dijkstra requires `Q::Value == QueueEntry`. `BatchQueue` is not a `PriorityQueue`; it has its own interface (insert, batchPrepend, pull).
   - `QueueEntryCompare` uses `>` so that Boost's max-heaps act as min-heaps.
   - Queue wrappers keep their template definitions in `.tpp` files, which the `.hpp` includes at the bottom.
 - **Command sinks.** Dijkstra emits `DijkstraCommand` events (`SourceInitialized`, `VertexExtracted`, `EdgeExamined`, `EdgeRelaxed`/`EdgeNotRelaxed`, `VertexSettled`, `AlgorithmFinished`). `VectorCommandSink` appends to a vector that the caller owns, and that vector must outlive the algorithm. `NullCommandSink` has `enabled = false`, which `if constexpr` compiles away.
@@ -85,6 +85,7 @@ Key design points that span several files:
   - Defaults are k = ⌊log^(1/3) n⌋ and t = ⌊log^(2/3) n⌋. Tests override them with `DuanParameters` (e.g. k=2, t=1) to force deep recursion on small graphs.
   - Ties: the paper assumes distinct path lengths. Pull and the base case never split a group of equal keys, and all bounds are strict. Predecessors change only on strict improvement, while `≤` still re-routes vertices (Remark 3.4).
   - FindPivots counts each source's tight-edge reach inside W, capped at k. Ties make the tight edges a DAG rather than a forest, so a vertex can count for several sources. That only adds pivots, so the |P| ≤ |W|/k bound can be exceeded on graphs with many ties.
-  - Pull drops entries of already completed vertices. An entry whose key a lower level has since lowered stays in D with its old key, as in the paper.
+  - D is `BatchQueue` (`domain/priority_queue/BatchQueue.hpp`, code in `src/domain/priority_queue/BatchQueue.cpp`), one per level ≥ 1. It is not swappable: the `Q` parameter only drives the base-case Dijkstra.
+  - A completed vertex is erased from every level's D. An entry whose key a lower level has since lowered stays in D with its old key, as in the paper.
   - Set membership (W, one Bellman-Ford round, one base case, one call's U) uses epoch-stamped arrays, so emptying a set costs O(1).
 - **Graph** is an adjacency list. `add_edge` rejects negative or non-finite weights. Undirected graphs store both directions but count the edge once.
