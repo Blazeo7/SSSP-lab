@@ -1,0 +1,338 @@
+#include "domain/priority_queue/BatchQueue.hpp"
+
+#include <algorithm>
+#include <limits>
+
+namespace sp {
+
+namespace {
+
+bool byKey(const BatchQueue::Entry& lhs, const BatchQueue::Entry& rhs) {
+  return lhs.key < rhs.key;
+}
+
+}  // namespace
+
+BatchQueue::BatchQueue(int vertex_count) : locations_(static_cast<std::size_t>(vertex_count)) {}
+
+void BatchQueue::reset(std::size_t batch_size, double bound) {
+  clear();
+  batch_size_ = std::max<std::size_t>(batch_size, 1);
+  bound_ = bound;
+}
+
+bool BatchQueue::empty() const noexcept {
+  return size_ == 0;
+}
+
+std::size_t BatchQueue::size() const noexcept {
+  return size_;
+}
+
+bool BatchQueue::contains(int vertex) const {
+  return locations_[vertex].block >= 0;
+}
+
+void BatchQueue::insert(int vertex, double key) {
+  const Location location = locations_[vertex];
+  if (location.block >= 0) {
+    if (blocks_[location.block].entries[location.index].key <= key) {
+      return;
+    }
+    remove(vertex);
+  }
+
+  // The first block whose upper bound is >= key. Every key is below the bound, so a missing block
+  // means all D1 blocks were pulled; a new last block covers up to the bound again.
+  auto it = inserted_.lower_bound({key, std::numeric_limits<int>::min()});
+  int block;
+  if (it == inserted_.end()) {
+    block = newBlock(bound_);
+    inserted_.insert({bound_, block});
+  } else {
+    block = it->second;
+  }
+
+  auto& entries = blocks_[block].entries;
+  locations_[vertex] = {block, static_cast<int>(entries.size())};
+  entries.push_back({vertex, key});
+  ++size_;
+
+  if (entries.size() > batch_size_) {
+    split(block);
+  }
+}
+
+void BatchQueue::batchPrepend(std::span<const Entry> entries) {
+  staged_.clear();
+  for (const Entry& entry : entries) {
+    const Location location = locations_[entry.vertex];
+    if (location.block == kStaged) {
+      staged_[location.index].key = std::min(staged_[location.index].key, entry.key);
+      continue;
+    }
+    if (location.block >= 0) {
+      if (blocks_[location.block].entries[location.index].key <= entry.key) {
+        continue;
+      }
+      remove(entry.vertex);
+    }
+    locations_[entry.vertex] = {kStaged, static_cast<int>(staged_.size())};
+    staged_.push_back(entry);
+  }
+  if (staged_.empty()) {
+    return;
+  }
+  size_ += staged_.size();
+
+  // One block if it fits, otherwise blocks of at most ceil(M / 2) split at medians.
+  const std::size_t chunk = staged_.size() <= batch_size_
+                                ? staged_.size()
+                                : std::max<std::size_t>(1, (batch_size_ + 1) / 2);
+  new_blocks_.clear();
+  buildBlocks(0, staged_.size(), chunk);
+  for (auto it = new_blocks_.rbegin(); it != new_blocks_.rend(); ++it) {
+    prepended_.push_front(*it);
+  }
+}
+
+double BatchQueue::pull(std::vector<int>& out) {
+  out.clear();
+  candidates_.clear();
+
+  // The M smallest entries lie in the first blocks of D0 and D1 that hold at least M entries each:
+  // every later block of a sequence is >= all of that sequence's earlier blocks.
+  std::size_t from_prepended = 0;
+  while (!prepended_.empty() && from_prepended < batch_size_) {
+    const int block = prepended_.front();
+    prepended_.pop_front();
+    for (const Entry& entry : blocks_[block].entries) {
+      candidates_.push_back({entry, false});
+    }
+    from_prepended += blocks_[block].entries.size();
+    releaseBlock(block);
+  }
+
+  std::size_t from_inserted = 0;
+  double last_upper = bound_;
+  while (!inserted_.empty() && from_inserted < batch_size_) {
+    const auto [upper, block] = *inserted_.begin();
+    inserted_.erase(inserted_.begin());
+    for (const Entry& entry : blocks_[block].entries) {
+      candidates_.push_back({entry, true});
+    }
+    from_inserted += blocks_[block].entries.size();
+    last_upper = upper;
+    releaseBlock(block);
+  }
+
+  if (candidates_.empty()) {
+    return bound_;
+  }
+
+  const std::size_t count = std::min(batch_size_, candidates_.size());
+  std::nth_element(candidates_.begin(), candidates_.begin() + (count - 1), candidates_.end(),
+                   [](const Candidate& lhs, const Candidate& rhs) {
+                     return lhs.entry.key < rhs.entry.key;
+                   });
+  const double threshold = candidates_[count - 1].entry.key;
+
+  leftover_prepended_.clear();
+  leftover_inserted_.clear();
+  for (const Candidate& candidate : candidates_) {
+    if (candidate.entry.key <= threshold) {
+      out.push_back(candidate.entry.vertex);
+      locations_[candidate.entry.vertex] = {};
+      --size_;
+    } else if (candidate.from_inserted) {
+      leftover_inserted_.push_back(candidate.entry);
+    } else {
+      leftover_prepended_.push_back(candidate.entry);
+    }
+  }
+
+  // The rest goes back to the front of the sequence it came from. D1 bounds stay distinct: every
+  // remaining D1 block has an upper bound above `last_upper`.
+  if (!leftover_prepended_.empty()) {
+    const int block = newBlock(threshold);
+    fillBlock(block, leftover_prepended_);
+    prepended_.push_front(block);
+  }
+  if (!leftover_inserted_.empty()) {
+    const int block = newBlock(last_upper);
+    fillBlock(block, leftover_inserted_);
+    inserted_.insert({last_upper, block});
+  }
+
+  takeEqual(threshold, out);
+  return frontMinimum();
+}
+
+void BatchQueue::erase(int vertex) {
+  if (contains(vertex)) {
+    remove(vertex);
+  }
+}
+
+void BatchQueue::clear() {
+  for (const int block : prepended_) {
+    releaseBlock(block);
+  }
+  for (const auto& [upper, block] : inserted_) {
+    releaseBlock(block);
+  }
+  prepended_.clear();
+  inserted_.clear();
+  size_ = 0;
+}
+
+int BatchQueue::newBlock(double upper) {
+  int block;
+  if (free_blocks_.empty()) {
+    block = static_cast<int>(blocks_.size());
+    blocks_.emplace_back();
+  } else {
+    block = free_blocks_.back();
+    free_blocks_.pop_back();
+  }
+  blocks_[block].upper = upper;
+  return block;
+}
+
+// Forgets the block's entries (their locations included) and recycles its storage.
+void BatchQueue::releaseBlock(int block) {
+  for (const Entry& entry : blocks_[block].entries) {
+    if (locations_[entry.vertex].block == block) {
+      locations_[entry.vertex] = {};
+    }
+  }
+  blocks_[block].entries.clear();
+  free_blocks_.push_back(block);
+}
+
+void BatchQueue::fillBlock(int block, std::span<const Entry> entries) {
+  blocks_[block].entries.assign(entries.begin(), entries.end());
+  reindex(block);
+}
+
+void BatchQueue::reindex(int block) {
+  const auto& entries = blocks_[block].entries;
+  for (std::size_t i = 0; i < entries.size(); ++i) {
+    locations_[entries[i].vertex] = {block, static_cast<int>(i)};
+  }
+}
+
+void BatchQueue::remove(int vertex) {
+  const Location location = locations_[vertex];
+  auto& entries = blocks_[location.block].entries;
+  if (static_cast<std::size_t>(location.index) + 1 != entries.size()) {
+    entries[location.index] = entries.back();
+    locations_[entries[location.index].vertex].index = location.index;
+  }
+  entries.pop_back();
+  locations_[vertex] = {};
+  --size_;
+}
+
+// Splits a D1 block at its median: the smaller half becomes a new block just before it. Keys equal
+// to the median stay on one side, so the later block's keys are strictly above the new block's
+// bound and bounds stay distinct.
+void BatchQueue::split(int block) {
+  auto& entries = blocks_[block].entries;
+  const std::size_t middle = entries.size() / 2;
+  std::nth_element(entries.begin(), entries.begin() + middle, entries.end(), byKey);
+  const double median = entries[middle].key;
+
+  auto boundary = std::partition(entries.begin(), entries.end(),
+                                 [median](const Entry& entry) { return entry.key < median; });
+  if (boundary == entries.begin()) {
+    boundary = std::partition(entries.begin(), entries.end(),
+                              [median](const Entry& entry) { return entry.key <= median; });
+  }
+  // Every key equal: the block cannot be split.
+  if (boundary == entries.end()) {
+    reindex(block);
+    return;
+  }
+
+  const auto lower_size = boundary - entries.begin();
+  const double lower_upper = std::max_element(entries.begin(), boundary, byKey)->key;
+  const int lower = newBlock(lower_upper);  // may reallocate blocks_
+  auto& source = blocks_[block].entries;
+  blocks_[lower].entries.assign(source.begin(), source.begin() + lower_size);
+  source.erase(source.begin(), source.begin() + lower_size);
+  reindex(lower);
+  reindex(block);
+  inserted_.insert({lower_upper, lower});
+}
+
+// Recursively splits staged_[begin, end) at medians into blocks of at most `chunk` entries,
+// appending them to new_blocks_ in increasing order.
+void BatchQueue::buildBlocks(std::size_t begin, std::size_t end, std::size_t chunk) {
+  if (end - begin <= chunk) {
+    const auto first = staged_.begin() + static_cast<std::ptrdiff_t>(begin);
+    const auto last = staged_.begin() + static_cast<std::ptrdiff_t>(end);
+    const int block = newBlock(std::max_element(first, last, byKey)->key);
+    fillBlock(block, {first, last});
+    new_blocks_.push_back(block);
+    return;
+  }
+
+  const std::size_t middle = begin + (end - begin) / 2;
+  std::nth_element(staged_.begin() + static_cast<std::ptrdiff_t>(begin),
+                   staged_.begin() + static_cast<std::ptrdiff_t>(middle),
+                   staged_.begin() + static_cast<std::ptrdiff_t>(end), byKey);
+  buildBlocks(begin, middle, chunk);
+  buildBlocks(middle, end, chunk);
+}
+
+// Takes every remaining entry equal to `key` (the largest key just pulled). Such entries can only
+// sit in the front blocks: a block that keeps a larger entry is followed only by larger ones.
+void BatchQueue::takeEqual(double key, std::vector<int>& out) {
+  const auto drain = [&](int block) {
+    auto& entries = blocks_[block].entries;
+    for (std::size_t i = 0; i < entries.size();) {
+      if (entries[i].key == key) {
+        out.push_back(entries[i].vertex);
+        remove(entries[i].vertex);
+      } else {
+        ++i;
+      }
+    }
+    return entries.empty();
+  };
+
+  while (!prepended_.empty() && drain(prepended_.front())) {
+    releaseBlock(prepended_.front());
+    prepended_.pop_front();
+  }
+  while (!inserted_.empty() && drain(inserted_.begin()->second)) {
+    releaseBlock(inserted_.begin()->second);
+    inserted_.erase(inserted_.begin());
+  }
+}
+
+// The smallest key left: each sequence keeps its minimum in its first non-empty block.
+double BatchQueue::frontMinimum() {
+  while (!prepended_.empty() && blocks_[prepended_.front()].entries.empty()) {
+    releaseBlock(prepended_.front());
+    prepended_.pop_front();
+  }
+  while (!inserted_.empty() && blocks_[inserted_.begin()->second].entries.empty()) {
+    releaseBlock(inserted_.begin()->second);
+    inserted_.erase(inserted_.begin());
+  }
+
+  double minimum = bound_;
+  if (!prepended_.empty()) {
+    const auto& entries = blocks_[prepended_.front()].entries;
+    minimum = std::min(minimum, std::min_element(entries.begin(), entries.end(), byKey)->key);
+  }
+  if (!inserted_.empty()) {
+    const auto& entries = blocks_[inserted_.begin()->second].entries;
+    minimum = std::min(minimum, std::min_element(entries.begin(), entries.end(), byKey)->key);
+  }
+  return minimum;
+}
+
+}  // namespace sp
