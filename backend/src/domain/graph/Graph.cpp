@@ -9,7 +9,7 @@ Graph::Graph(int vertex_count, bool directed) : vertex_count_(vertex_count), dir
   if (vertex_count < 0) {
     throw std::invalid_argument("vertex_count must be non-negative");
   }
-  adjacency_.resize(static_cast<std::size_t>(vertex_count));
+  building_.resize(static_cast<std::size_t>(vertex_count));
 }
 
 void Graph::validate_vertex(int vertex) const {
@@ -19,6 +19,9 @@ void Graph::validate_vertex(int vertex) const {
 }
 
 void Graph::add_edge(int from, int to, double weight) {
+  if (finalized_) {
+    throw std::logic_error("cannot add edges to a finalized graph");
+  }
   validate_vertex(from);
   validate_vertex(to);
 
@@ -26,11 +29,30 @@ void Graph::add_edge(int from, int to, double weight) {
     throw std::invalid_argument("Dijkstra requires finite, non-negative edge weights");
   }
 
-  adjacency_[static_cast<std::size_t>(from)].push_back({to, weight});
+  building_[static_cast<std::size_t>(from)].push_back({to, weight});
   if (!directed_ && from != to) {
-    adjacency_[static_cast<std::size_t>(to)].push_back({from, weight});
+    building_[static_cast<std::size_t>(to)].push_back({from, weight});
   }
   ++edge_count_;
+}
+
+void Graph::finalize() {
+  if (finalized_) {
+    return;
+  }
+
+  offsets_.assign(building_.size() + 1, 0);
+  for (std::size_t v = 0; v < building_.size(); ++v) {
+    offsets_[v + 1] = offsets_[v] + building_[v].size();
+  }
+  edges_.reserve(offsets_.back());
+  for (auto& list : building_) {
+    edges_.insert(edges_.end(), list.begin(), list.end());
+  }
+
+  building_.clear();
+  building_.shrink_to_fit();
+  finalized_ = true;
 }
 
 int Graph::vertex_count() const noexcept {
@@ -45,9 +67,8 @@ bool Graph::directed() const noexcept {
   return directed_;
 }
 
-const std::vector<Edge>& Graph::neighbors(int vertex) const {
-  validate_vertex(vertex);
-  return adjacency_[static_cast<std::size_t>(vertex)];
+bool Graph::finalized() const noexcept {
+  return finalized_;
 }
 
 }  // namespace sp

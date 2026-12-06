@@ -2,29 +2,29 @@
 
 #include <vector>
 
-#include "domain/commands/DijkstraCommand.hpp"
-
 namespace sp {
 
-// Used by the visualizer.
+// Used by the visualizer: appends every command to a vector the caller owns.
+template <typename Command>
 class VectorCommandSink {
  public:
   static constexpr bool enabled = true;
 
-  explicit VectorCommandSink(std::vector<DijkstraCommand>& commands) : commands_(commands) {}
+  explicit VectorCommandSink(std::vector<Command>& commands) : commands_(commands) {}
 
-  void emit(const DijkstraCommand& command) { commands_.push_back(command); }
+  void emit(const Command& command) { commands_.push_back(command); }
 
  private:
-  std::vector<DijkstraCommand>& commands_;
+  std::vector<Command>& commands_;
 };
 
-// Used during benchmarks.
+// Used during benchmarks: `enabled = false` lets algorithms skip building commands entirely.
 class NullCommandSink {
  public:
   static constexpr bool enabled = false;
 
-  void emit(const DijkstraCommand&) noexcept {}
+  template <typename Command>
+  void emit(const Command&) noexcept {}
 };
 
 }  // namespace sp

@@ -5,6 +5,7 @@ import { GraphCanvas } from './graph-canvas.js';
 import { GraphModel } from './graph-model.js';
 import { icon } from './icons.js';
 import { layoutFor } from './layout.js';
+import { DuanTracer, describeDuan } from './duan-trace.js';
 import { Tracer, describe, formatNumber } from './trace.js';
 
 const MAX_VERTICES = 150;
@@ -15,6 +16,7 @@ const RESIMULATE_DELAY_MS = 120;
 // N = vertices, M = edges, always upper case.
 export const ALGORITHM_META = {
   dijkstra: { icon: 'dijkstra', name: 'Dijkstra', label: 'Dijkstra', sub: 'O(M + N log N)' },
+  duan: { icon: 'bolt', name: 'Duan et al.', label: 'Duan', sub: 'O(M log<sup>2/3</sup> N)' },
 };
 export const QUEUE_META = {
   binary_heap: { icon: 'heap', name: 'Binary', label: 'Binary', sub: 'Boost' },
@@ -22,9 +24,7 @@ export const QUEUE_META = {
   custom_binary_heap: { icon: 'cpu', name: 'Binary', label: 'Custom Binary', sub: 'Custom' },
 };
 // Planned but not yet in the backend; shown disabled until the catalog lists them.
-export const PLANNED_ALGORITHMS = [
-  { id: 'duan', icon: 'bolt', name: 'Duan et al.', label: 'Duan', sub: 'O(M log<sup>2/3</sup> N)', soon: true },
-];
+export const PLANNED_ALGORITHMS = [];
 export const PLANNED_QUEUES = [];
 const GENERATOR_META = {
   random: { icon: 'random', name: 'Random' },
@@ -107,6 +107,8 @@ export class Visualizer {
     this.algorithm = null;
     this.queue = null;
     this.genType = 'random';
+    // Duan parameters for the visualizer: small k and t give several recursion levels on small graphs.
+    this.duan = { k: 2, t: 1 };
     this.speed = 2;
     this.simulation = null;
     this.tracer = null;
@@ -170,6 +172,13 @@ export class Visualizer {
       this.pause();
       this.model.clear();
     });
+    for (const name of ['k', 't']) {
+      $(`#duan-${name}`).addEventListener('input', (e) => {
+        this.duan[name] = Number(e.target.value);
+        this.resetStep = true;
+        this.simulate();
+      });
+    }
     $('#hud-toggle').addEventListener('click', () => {
       const card = this.$('.canvas-card');
       const open = card.classList.toggle('hud-open');
@@ -213,7 +222,8 @@ export class Visualizer {
 
   setCatalog(catalog, generators) {
     this.catalog = catalog;
-    if (!catalog.algorithms.some((a) => a.id === this.algorithm)) this.algorithm = catalog.algorithms[0]?.id ?? null;
+    const traceable = catalog.algorithms.filter((a) => a.traceable);
+    if (!traceable.some((a) => a.id === this.algorithm)) this.algorithm = traceable[0]?.id ?? null;
     this.renderAlgorithmTiles();
     this.renderQueueTiles();
     this.renderGeneratorTiles(generators.generators);
@@ -221,7 +231,8 @@ export class Visualizer {
   }
 
   renderAlgorithmTiles() {
-    const items = this.catalog.algorithms.map(describeAlgorithm);
+    // Benchmark-only algorithms (no step trace yet) show as "soon" tiles here.
+    const items = this.catalog.algorithms.map((a) => ({ ...describeAlgorithm(a), soon: !a.traceable }));
     for (const planned of PLANNED_ALGORITHMS) {
       if (items.length < 2 && !items.some((i) => i.id === planned.id)) items.push(planned);
     }
@@ -232,6 +243,7 @@ export class Visualizer {
       this.resetStep = true;
       this.simulate();
     });
+    this.$('#vis-params').hidden = this.algorithm !== 'duan';
   }
 
   renderQueueTiles() {
@@ -373,13 +385,15 @@ export class Visualizer {
       source: this.source,
       graph: this.model.toApi(),
     };
+    if (this.algorithm === 'duan') body.parameters = { ...this.duan };
 
     try {
       const result = await api.simulate(body);
       if (seq !== this.simSeq) return;
       const wasAtEnd = this.simulation && this.step === this.simulation.stepCount;
       this.simulation = result;
-      this.tracer = new Tracer(body.graph.vertexCount, result.steps);
+      const TraceReplay = result.algorithm === 'duan' ? DuanTracer : Tracer;
+      this.tracer = new TraceReplay(body.graph.vertexCount, result.steps);
       this.stale = false;
       if (this.resetStep) this.step = 0;
       else if (wasAtEnd) this.step = result.stepCount;
@@ -530,9 +544,16 @@ export class Visualizer {
     }
   }
 
+  /** Whether the shown simulation is Duan's (its state has call frames). */
+  isDuan() {
+    return this.simulation?.algorithm === 'duan';
+  }
+
   render() {
     const state = this.currentState();
+    this.$('.canvas-card').dataset.algorithm = this.isDuan() ? 'duan' : 'dijkstra';
     this.canvas.setState(state, this.source);
+    this.renderCalls(state);
     this.renderQueue(state);
     this.renderDistances(state);
     this.renderTransport();
@@ -586,12 +607,55 @@ export class Visualizer {
       kind = 'source';
       text = `${this.simulation.stepCount} steps from source ${this.source}`;
     } else {
-      ({ tag, kind, text } = describe(this.simulation.steps[this.step - 1], state));
+      const describeStep = this.isDuan() ? describeDuan : describe;
+      ({ tag, kind, text } = describeStep(this.simulation.steps[this.step - 1], state));
     }
     const tagNode = this.$('#narration-tag');
     tagNode.textContent = tag;
     tagNode.dataset.kind = kind;
     this.$('#narration-text').textContent = text;
+  }
+
+  renderCalls(state) {
+    const section = this.$('#calls-section');
+    section.hidden = !this.isDuan();
+    if (section.hidden) {
+      this.$('#pq-title').textContent = 'Queue';
+      return;
+    }
+    const params = state?.params;
+    this.$('#calls-params').textContent = params ? `k ${params.k} · t ${params.t} · L ${params.levels}` : '';
+
+    const frames = state?.frames ?? [];
+    const items = frames.map((frame, i) => {
+      const li = document.createElement('li');
+      if (i === frames.length - 1) li.classList.add('is-active');
+      const bound = frame.bound === null ? '∞' : formatNumber(frame.bound);
+      const name = frame.level === 0 ? 'base' : `L${frame.level}`;
+      const used = frame.budget === null ? frame.completed : `${frame.completed}/${frame.budget}`;
+      const details = [`S {${frame.sources.join(', ')}}`];
+      if (frame.pivots) details.push(`<span class="pv">P {${[...frame.pivots].join(', ')}}</span>${frame.overflow ? ' (all)' : ''}`);
+      if (frame.reached) details.push(`|W| ${frame.reached.size}`);
+      if (frame.batch && frame.level > 0) {
+        details.push(`batch {${frame.batch.join(', ')}} < ${frame.batchBound === null ? '∞' : formatNumber(frame.batchBound)}`);
+      }
+      li.title = `${name}: bound B, sources S, completed U / budget`;
+      li.innerHTML =
+        `<span class="call-level">${name}</span>` +
+        `<span class="call-bound">B &lt; ${bound}</span>` +
+        `<span class="call-meta">U <b>${used}</b></span>` +
+        `<span class="call-detail">${details.join(' · ')}</span>`;
+      return li;
+    });
+    if (items.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'call-idle';
+      li.innerHTML = `<span class="call-level">–</span><span class="call-bound">${state?.finished ? 'done' : 'not started'}</span><span></span>`;
+      items.push(li);
+    }
+    const listNode = this.$('#calls-list');
+    listNode.replaceChildren(...items);
+    listNode.scrollTop = listNode.scrollHeight; // keep the active (innermost) call in view
   }
 
   renderQueue(state) {
@@ -606,6 +670,10 @@ export class Visualizer {
     }
 
     const entries = [...state.queue.entries()].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    if (this.isDuan()) {
+      const frame = state.frames[state.frames.length - 1];
+      this.$('#pq-title').textContent = !frame ? 'D' : frame.level === 0 ? 'Heap (base)' : `D (L${frame.level})`;
+    }
     this.$('#pq-count').textContent = String(entries.length);
     empty.hidden = entries.length > 0;
     empty.textContent = 'empty';
@@ -614,7 +682,8 @@ export class Visualizer {
     const items = entries.slice(0, limit).map(([vertex, key], i) => {
       const li = document.createElement('li');
       if (i === 0) li.classList.add('is-min');
-      const change = state.queueChange?.vertex === vertex ? state.queueChange.kind : null;
+      const changed = state.queueChange?.vertex === vertex || state.queueChange?.vertices?.has(vertex);
+      const change = changed ? state.queueChange.kind : null;
       if (change) li.classList.add('is-changed');
       if (change) li.title = change === 'insert' ? 'inserted' : 'key decreased';
       li.innerHTML =

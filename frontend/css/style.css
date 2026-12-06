@@ -32,6 +32,8 @@
   --current-ink: #1a1200;
   --settled-fill: #3d0c15;
   --source: #2fe0a0;
+  --frontier: #38bdf8;
+  --frontier-fill: #0b2533;
   --path: #ffffff;
 
   /* chart series, stepped for the dark surface */
@@ -76,6 +78,8 @@
   --current-ink: #1a1200;
   --settled-fill: #fde3e6;
   --source: #0c9a6b;
+  --frontier: #0284c7;
+  --frontier-fill: #e0f2fe;
   --path: #141418;
 
   --series-1: #2a78d6;
@@ -384,6 +388,21 @@ input:focus, select:focus { outline: none; border-color: var(--red); }
 .pq li.pq-more { background: none; border: 0; color: var(--text-3); }
 .pq-empty { margin-top: 10px; font: 500 13px/1 var(--mono); color: var(--text-3); }
 
+/* Duan: the recursion, outermost call first; the active call is the last one. */
+.calls { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 210px; overflow-y: auto; font: 600 12.5px/1.25 var(--mono); }
+.calls li {
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 2px 8px;
+  padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2);
+}
+.calls li.is-active { border-color: color-mix(in srgb, var(--current) 60%, transparent); background: color-mix(in srgb, var(--current) 9%, transparent); color: var(--text); }
+.call-level { font-weight: 800; color: var(--text); }
+.call-bound { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.call-meta { color: var(--text-3); white-space: nowrap; }
+.call-meta b { color: var(--text); font-weight: 700; }
+.call-detail { grid-column: 2 / -1; color: var(--text-3); font-weight: 500; font-size: 11.5px; overflow-wrap: anywhere; }
+.call-detail .pv { color: var(--frontier); font-weight: 700; }
+.params-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+
 .dist-scroll { overflow-y: auto; min-height: 0; flex: 1; margin: 0 -8px; }
 table.dist { width: 100%; border-collapse: collapse; font: 500 14px/1 var(--mono); }
 table.dist th, table.dist td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--line); }
@@ -447,6 +466,12 @@ tr.on-path { background: var(--red-soft); }
 .lg-queued { border-color: var(--queued); background: var(--queued-fill); }
 .lg-current { border-color: var(--current); background: var(--current); }
 .lg-settled { border-color: var(--red); background: var(--settled-fill); }
+.lg-frontier { border-color: var(--frontier); border-style: dashed; }
+.lg-pivot { border-color: var(--frontier); background: var(--frontier-fill); border-width: 3px; }
+.legend [data-only="duan"] { display: none; }
+.canvas-card[data-algorithm="duan"] .legend [data-only="duan"] { display: flex; }
+.canvas-card[data-algorithm="duan"] [data-label-dijkstra],
+.canvas-card:not([data-algorithm="duan"]) [data-label-duan] { display: none; }
 .lg-line { width: 18px; height: 3px; border-radius: 2px; }
 .lg-tree { background: var(--red); }
 .lg-path { background: var(--path); box-shadow: 0 0 0 1px var(--red); }

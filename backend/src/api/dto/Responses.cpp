@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <string>
+#include <variant>
 
 #include "application/algorithms/AlgorithmCatalog.hpp"
 
@@ -39,7 +40,10 @@ Json Responses::catalog() {
     for (auto queue : algorithm.supported_queues) {
       queues.push_back(AlgorithmCatalog::toId(queue));
     }
-    algorithms.push_back({{"id", algorithm.id}, {"name", algorithm.name}, {"queues", queues}});
+    algorithms.push_back({{"id", algorithm.id},
+                          {"name", algorithm.name},
+                          {"queues", queues},
+                          {"traceable", algorithm.traceable}});
   }
 
   Json queues = Json::array();
@@ -99,11 +103,112 @@ Json Responses::step(std::size_t index, const DijkstraCommand& c) {
   return json;
 }
 
+namespace {
+
+std::string_view actionId(DuanAction action) {
+  switch (action) {
+    case DuanAction::AlgorithmStarted: return "algorithm_started";
+    case DuanAction::CallStarted: return "call_started";
+    case DuanAction::PivotRound: return "pivot_round";
+    case DuanAction::EdgeRelaxed: return "edge_relaxed";
+    case DuanAction::PivotsChosen: return "pivots_chosen";
+    case DuanAction::QueueInserted: return "queue_inserted";
+    case DuanAction::QueuePrepended: return "queue_prepended";
+    case DuanAction::QueuePulled: return "queue_pulled";
+    case DuanAction::VertexExtracted: return "vertex_extracted";
+    case DuanAction::VerticesCompleted: return "vertices_completed";
+    case DuanAction::CallFinished: return "call_finished";
+    case DuanAction::AlgorithmFinished: return "algorithm_finished";
+  }
+  return "unknown";
+}
+
+Json distances(const std::vector<double>& values) {
+  Json array = Json::array();
+  for (double value : values) {
+    array.push_back(distance(value));
+  }
+  return array;
+}
+
+}  // namespace
+
+Json Responses::step(std::size_t index, const DuanCommand& c) {
+  Json json{{"index", index}, {"action", actionId(c.action)}};
+
+  switch (c.action) {
+    case DuanAction::AlgorithmStarted:
+      json["k"] = c.parameters.k;
+      json["t"] = c.parameters.t;
+      json["levels"] = c.level;
+      break;
+    case DuanAction::CallStarted:
+      json["level"] = c.level;
+      json["bound"] = distance(c.bound);
+      json["sources"] = c.vertices;
+      break;
+    case DuanAction::PivotRound:
+      json["level"] = c.level;
+      json["round"] = c.round;
+      json["vertices"] = c.vertices;
+      break;
+    case DuanAction::EdgeRelaxed:
+      json["level"] = c.level;
+      json["vertex"] = c.vertex;
+      json["otherVertex"] = c.other_vertex;
+      json["edgeWeight"] = c.edge_weight;
+      json["oldDistance"] = distance(c.old_distance);
+      json["newDistance"] = distance(c.new_distance);
+      break;
+    case DuanAction::PivotsChosen:
+      json["level"] = c.level;
+      json["pivots"] = c.vertices;
+      json["reached"] = c.others;
+      json["overflow"] = c.overflow;
+      break;
+    case DuanAction::QueueInserted:
+      json["level"] = c.level;
+      json["vertex"] = c.vertex;
+      json["key"] = distance(c.new_distance);
+      break;
+    case DuanAction::QueuePrepended:
+      json["level"] = c.level;
+      json["vertices"] = c.vertices;
+      json["keys"] = distances(c.keys);
+      break;
+    case DuanAction::QueuePulled:
+      json["level"] = c.level;
+      json["batch"] = c.vertices;
+      json["bound"] = distance(c.bound);
+      break;
+    case DuanAction::VertexExtracted:
+      json["vertex"] = c.vertex;
+      json["distance"] = distance(c.new_distance);
+      break;
+    case DuanAction::VerticesCompleted:
+      json["level"] = c.level;
+      json["vertices"] = c.vertices;
+      break;
+    case DuanAction::CallFinished:
+      json["level"] = c.level;
+      json["bound"] = distance(c.bound);
+      json["completed"] = c.vertices;
+      break;
+    case DuanAction::AlgorithmFinished:
+      break;
+  }
+  return json;
+}
+
 Json Responses::simulation(const SimulationResult& result) {
   Json steps = Json::array();
-  for (std::size_t i = 0; i < result.events.size(); ++i) {
-    steps.push_back(step(i, result.events[i]));
-  }
+  std::visit(
+      [&steps](const auto& commands) {
+        for (std::size_t i = 0; i < commands.size(); ++i) {
+          steps.push_back(step(i, commands[i]));
+        }
+      },
+      result.events);
 
   Json distances = Json::array();
   for (double d : result.distances) {
@@ -118,7 +223,7 @@ Json Responses::simulation(const SimulationResult& result) {
       {"algorithm", AlgorithmCatalog::toId(result.config.algorithm)},
       {"queue", AlgorithmCatalog::toId(result.config.queue)},
       {"source", result.config.source},
-      {"stepCount", result.events.size()},
+      {"stepCount", steps.size()},
       {"steps", steps},
       {"result", {{"distances", distances}, {"predecessors", predecessors}}},
   };

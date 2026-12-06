@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <thread>
+#include <variant>
+#include <vector>
 
 #include "application/algorithms/AlgorithmFactory.hpp"
 #include "application/graphs/GraphGenerator.hpp"
@@ -62,9 +64,10 @@ TEST(SimulationServiceTest, TraceStartsWithSourceAndEndsWithFinish) {
   const auto result = sp::SimulationService{}.simulate(
       {sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::FibonacciHeap, 0}, graph);
 
-  ASSERT_FALSE(result.events.empty());
-  EXPECT_EQ(result.events.front().action, sp::DijkstraAction::SourceInitialized);
-  EXPECT_EQ(result.events.back().action, sp::DijkstraAction::AlgorithmFinished);
+  const auto& events = std::get<std::vector<sp::DijkstraCommand>>(result.events);
+  ASSERT_FALSE(events.empty());
+  EXPECT_EQ(events.front().action, sp::DijkstraAction::SourceInitialized);
+  EXPECT_EQ(events.back().action, sp::DijkstraAction::AlgorithmFinished);
   EXPECT_DOUBLE_EQ(result.distances[2], 2.0);
   EXPECT_EQ(result.predecessors[2], 1);
 }
@@ -77,13 +80,16 @@ TEST(BenchmarkServiceTest, AllVariantsAgreeOnDistances) {
   config.vertex_counts = {200, 1000};
   config.variants = {{sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::BinaryHeap},
                      {sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::FibonacciHeap},
-                     {sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::CustomBinaryHeap}};
+                     {sp::AlgorithmType::Dijkstra, sp::PriorityQueueType::CustomBinaryHeap},
+                     {sp::AlgorithmType::Duan, sp::PriorityQueueType::BinaryHeap},
+                     {sp::AlgorithmType::Duan, sp::PriorityQueueType::FibonacciHeap},
+                     {sp::AlgorithmType::Duan, sp::PriorityQueueType::CustomBinaryHeap}};
   config.repetitions = 3;
 
   sp::BenchmarkService service;
   const auto result = service.run(config);
 
-  ASSERT_EQ(result.measurements.size(), 6u);
+  ASSERT_EQ(result.measurements.size(), 12u);
   for (const auto& m : result.measurements) {
     EXPECT_TRUE(m.matches_reference);
     EXPECT_EQ(m.times_ms.size(), 3u);

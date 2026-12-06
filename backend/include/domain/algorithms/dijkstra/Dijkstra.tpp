@@ -1,5 +1,9 @@
 #pragma once
 
+#ifndef DIJKSTRA_TPP
+#include "Dijkstra.hpp"
+#endif
+
 #include <stdexcept>
 
 namespace sp {
@@ -25,7 +29,7 @@ Dijkstra<Q, Sink>::Dijkstra(std::shared_ptr<const Graph> graph, Q queue, Sink si
 
 template <PriorityQueue Q, typename Sink>
 Dijkstra<Q, Sink>::Dijkstra(Graph graph, Q queue, Sink sink, int source)
-    : Dijkstra(std::make_shared<const Graph>(std::move(graph)), std::move(queue), std::move(sink),
+    : Dijkstra(finalized(std::move(graph)), std::move(queue), std::move(sink),
                source) {}
 
 template <PriorityQueue Q, typename Sink>
@@ -42,7 +46,7 @@ void Dijkstra<Q, Sink>::reset() {
 
   phase_ = DijkstraPhase::Initialize;
   current_vertex_ = -1;
-  current_neighbors_ = nullptr;
+  current_neighbors_ = {};
   current_edge_ = Edge{-1, 0.0};
   edge_index_ = 0;
 }
@@ -70,16 +74,16 @@ bool Dijkstra<Q, Sink>::step() {
       return true;
 
     case DijkstraPhase::ExamineEdge:
-      if (edge_index_ >= current_neighbors_->size()) {
+      if (edge_index_ >= current_neighbors_.size()) {
         emit({DijkstraAction::VertexSettled, current_vertex_});
 
         current_vertex_ = -1;
-        current_neighbors_ = nullptr;
+        current_neighbors_ = {};
         phase_ = DijkstraPhase::ExtractMin;
         return true;
       }
 
-      current_edge_ = (*current_neighbors_)[edge_index_++];
+      current_edge_ = current_neighbors_[edge_index_++];
 
       emit({DijkstraAction::EdgeExamined, current_vertex_, current_edge_.to,
             current_edge_.weight});
@@ -189,7 +193,7 @@ void Dijkstra<Q, Sink>::extractMin() {
   settled_[u] = true;
 
   current_vertex_ = u;
-  current_neighbors_ = &graph_->neighbors(u);
+  current_neighbors_ = graph_->neighbors(u);
   edge_index_ = 0;
 
   emit({DijkstraAction::VertexExtracted, u, -1, 0.0, distances_[u], distances_[u]});
@@ -239,7 +243,7 @@ template <PriorityQueue Q, typename Sink>
 void Dijkstra<Q, Sink>::finish() {
   phase_ = DijkstraPhase::Finished;
   current_vertex_ = -1;
-  current_neighbors_ = nullptr;
+  current_neighbors_ = {};
 
   emit({DijkstraAction::AlgorithmFinished});
 }

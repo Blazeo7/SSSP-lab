@@ -17,6 +17,7 @@ struct Responses {
   static Json generators();
   static Json graph(const GraphConfig& graph);
   static Json step(std::size_t index, const DijkstraCommand& command);
+  static Json step(std::size_t index, const DuanCommand& command);
   static Json simulation(const SimulationResult& result);
   static Json benchmark(const BenchmarkConfig& config, const BenchmarkResult& result);
   static Json error(std::string_view code, std::string_view message, std::string_view field = {});
