@@ -95,7 +95,7 @@ class Duan : public IAlgorithm {
 
   // Set membership by epoch: `mark == epoch` means "v is in the set", and a new epoch empties the
   // set in O(1). `reached` is W during FindPivots; `other` serves short-lived sets (one
-  // Bellman-Ford round, one pivot search, one base case, one call's U). Both marks of a vertex
+  // Bellman-Ford round, one pivot search, one base case). Both marks of a vertex
   // share a cache line, because FindPivots checks them together for every edge.
   struct Marks {
     std::uint64_t reached{0};

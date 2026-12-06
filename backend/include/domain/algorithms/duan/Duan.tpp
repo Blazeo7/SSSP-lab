@@ -209,14 +209,11 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
     queue.batchPrepend(prepend_entries_);
   }
 
-  // U <- U + {x in W : d[x] < B'}: FindPivots completed the short trees of non-pivot sources.
-  const std::uint64_t in_u = ++epoch_;
-  for (std::size_t i = start; i < completed_.size(); ++i) {
-    marks_[completed_[i]].other = in_u;
-  }
+  // U <- U + {x in W : d[x] < B'}: FindPivots completed the short trees of non-pivot sources. A
+  // vertex already complete is in this U, or was completed (and its edges relaxed) before this
+  // call; checking the flag avoids re-marking all of U on every level.
   for (const int x : reached_[level]) {
-    if (distances_[x] < result && marks_[x].other != in_u) {
-      marks_[x].other = in_u;
+    if (distances_[x] < result && !complete_[x]) {
       complete(x);
     }
   }
@@ -288,17 +285,18 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
     std::swap(round_previous_, round_current_);
   }
 
-  // A depth-first search per source over tight edges inside W, stopped after k vertices.
+  // A depth-first search per source over tight edges inside W. Vertices count when discovered,
+  // so the search stops as soon as the k-th is found, without scanning any more edges (for
+  // k = 2: at the root's first tight child).
   for (const int root : sources) {
     const std::uint64_t visited = ++epoch_;
     marks_[root].other = visited;
     stack_.assign(1, root);
-    std::size_t count = 0;
+    std::size_t count = 1;
 
-    while (!stack_.empty() && count < k) {
+    while (count < k && !stack_.empty()) {
       const int u = stack_.back();
       stack_.pop_back();
-      ++count;
 
       for (const Edge& edge : graph_->neighbors(u)) {
         const int v = edge.to;
@@ -306,6 +304,9 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
             distances_[u] + edge.weight == distances_[v]) {
           marks_[v].other = visited;
           stack_.push_back(v);
+          if (++count >= k) {
+            break;
+          }
         }
       }
     }
