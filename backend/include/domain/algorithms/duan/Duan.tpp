@@ -5,34 +5,10 @@
 #endif
 
 #include <algorithm>
-#include <bit>
-#include <cmath>
 #include <stdexcept>
 #include <utility>
 
 namespace sp {
-
-inline DuanParameters DuanParameters::forVertexCount(int vertex_count) {
-  const double log_n = vertex_count > 1 ? std::log2(static_cast<double>(vertex_count)) : 0.0;
-  return {std::max(1, static_cast<int>(std::floor(std::cbrt(log_n)))),
-          std::max(1, static_cast<int>(std::floor(std::pow(log_n, 2.0 / 3.0))))};
-}
-
-namespace duan_detail {
-
-// 2^exponent, saturated so that budgets of huge levels cannot overflow.
-inline std::size_t pow2(long long exponent) {
-  constexpr int kMaxShift = std::numeric_limits<std::size_t>::digits - 2;
-  return std::size_t{1} << std::clamp<long long>(exponent, 0, kMaxShift);
-}
-
-// Top level L = ceil(ceil(log2 n) / t), so that 2^(L * t) >= n.
-inline int levelsFor(int vertex_count, int t) {
-  const int log_n = std::bit_width(static_cast<unsigned>(std::max(vertex_count, 1) - 1));
-  return (log_n + t - 1) / t;
-}
-
-}  // namespace duan_detail
 
 template <PriorityQueue Q>
 Duan<Q>::Duan(std::shared_ptr<const Graph> graph, Q queue, int source)
@@ -147,7 +123,7 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
   }
 
   auto& queue = batch_queues_[level - 1];
-  queue.reset(duan_detail::pow2(static_cast<long long>(level - 1) * parameters_.t), bound);
+  queue.reset(duan_detail::batchSize(level, parameters_.t), bound);
 
   findPivots(level, bound, sources);
   for (const int x : pivots_) {
@@ -400,10 +376,7 @@ void Duan<Q>::complete(int vertex) {
 // A call at level l stops after completing k * 2^(l * t) vertices.
 template <PriorityQueue Q>
 std::size_t Duan<Q>::budget(int level) const noexcept {
-  const std::size_t scale = duan_detail::pow2(static_cast<long long>(level) * parameters_.t);
-  const std::size_t k = static_cast<std::size_t>(parameters_.k);
-  constexpr std::size_t kMax = std::numeric_limits<std::size_t>::max();
-  return scale > kMax / k ? kMax : scale * k;
+  return duan_detail::budget(level, parameters_);
 }
 
 }  // namespace sp

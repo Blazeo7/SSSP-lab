@@ -10,21 +10,13 @@
 #include <vector>
 
 #include "domain/algorithms/IAlgorithm.hpp"
+#include "domain/algorithms/duan/DuanParameters.hpp"
 #include "domain/graph/Graph.hpp"
 #include "domain/priority_queue/BatchQueue.hpp"
 #include "domain/priority_queue/PriorityQueueConcept.hpp"
 #include "domain/priority_queue/QueueEntry.hpp"
 
 namespace sp {
-
-// k bounds the base case and the per-call budget; t sets how coarsely each level splits its work.
-struct DuanParameters {
-  int k;
-  int t;
-
-  // k = floor(log^(1/3) n), t = floor(log^(2/3) n), both at least 1.
-  static DuanParameters forVertexCount(int vertex_count);
-};
 
 // Duan et al. (arXiv 2504.17033): recursive bounded multi-source shortest paths (BMSSP).
 // Each level's D is a BatchQueue (Lemma 3.3). `Q` is only the heap of the base-case Dijkstra.
