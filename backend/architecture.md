@@ -43,13 +43,13 @@ flowchart TD
     subgraph DOM["domain/"]
         Fac --> Alg["Dijkstra#lt;Q, Sink#gt; / Duan#lt;Q#gt;<br/>as IAlgorithm"]
         Fac --> PQ{{"BoostBinaryHeap / BoostFibonacciHeap /<br/>CustomBinaryHeap<br/>(PriorityQueue concept)"}}
-        Fac --> Sink{{"VectorCommandSink (trace) /<br/>NullCommandSink (benchmark)"}}
+        Fac --> Sink{{"VectorCommandSink#lt;Command#gt; (trace) /<br/>NullCommandSink (benchmark)"}}
         PQ --> Alg
         Sink --> Alg
         Graph[Graph] --> Alg
     end
 
-    SimS -- "run(): DijkstraCommand events" --> Resp
+    SimS -- "run(): Trace (Dijkstra or Duan commands)" --> Resp
     BenS -- "runFast() timings" --> Resp
     Gen -- "GraphConfig" --> Resp
     Resp --> Client
@@ -63,7 +63,7 @@ flowchart TD
   - `ValidationError`: 400 with the field path, e.g. `graph.edges[3].weight`.
   - Domain `invalid_argument` / `out_of_range`: 400.
   - Anything else: 500.
-- `AlgorithmFactory` turns the runtime enums into template instantiations. Benchmarks get `NullCommandSink`, which compiles event emission away. Simulations get `VectorCommandSink`.
+- `AlgorithmFactory` turns the runtime enums into template instantiations. Benchmarks get `NullCommandSink`, which compiles event emission away. Simulations get `VectorCommandSink<Command>`; `createTraced` sets the `Trace` variant to the algorithm's command vector. For Duan, benchmarks get the fast `Duan<Q>` and simulations the readable `SteppedDuan<Q, Sink>`.
 
 ## Benchmark: parallel repetitions
 
@@ -95,7 +95,7 @@ Why not keep stateful step sessions on the backend:
 | GET | `/api/algorithms` | Algorithms, queues and the supported combinations |
 | GET | `/api/graphs/generators` | Graph families (`random`, `grid`, `complete`) |
 | POST | `/api/graphs/generate` | Generate a small graph for the visualizer |
-| POST | `/api/simulations` | Step trace and result for one algorithm/queue on a client graph |
+| POST | `/api/simulations` | Step trace and result for one algorithm/queue on a client graph. Optional `parameters: {k, t}` for Duan |
 | POST | `/api/benchmarks` | Timings for each (variant × vertex count), plus a correctness check against the first variant. Optional `threads` (default 1; 0 = all worker cores) |
 
 JSON conventions:
@@ -110,7 +110,13 @@ JSON conventions:
 
 - **FindPivots.** Each call runs k Bellman-Ford rounds from its sources below its bound, collecting the reached set W. If W grows beyond k·|S|, every source stays a pivot. Otherwise only sources that reach at least k vertices of W over tight edges become pivots and go into D. The short trees of the other sources are already complete after the rounds, and they join U at the end of the call (U ∪ {x ∈ W : d[x] < B'}).
 - **`BatchQueue` as D** (`domain/priority_queue/BatchQueue.hpp`), the block-based structure from Lemma 3.3. It is not swappable. The template parameter `Q` is only the heap of the base case, a bounded Dijkstra, so the three Duan variants differ only there.
-- **Benchmarks only.** There is no `Sink` and no step trace yet. The catalog lists it with `traceable: false`, so `POST /api/simulations` answers 400 on field `algorithm`, and the UI shows it as a *soon* tile in Visualize.
+- **Two implementations.** `Duan<Q>` is the fast one described here and is what benchmarks run. `SteppedDuan<Q, Sink>` (`domain/algorithms/duan/SteppedDuan.hpp`) is the readable one for the visualizer: plain recursion, local containers (`std::map` as D, sorted on pull), and a `DuanCommand` for every step. It makes the same choices (tie rule, completed vertices dropped from batches, the pivot search), and tests check that both give the same distances and that its trace replays to its result.
+
+### Duan's step trace
+
+- **Events.** Calls: `call_started` (level, bound B, sources) and `call_finished` (B', the completed set U). Inside a call: `pivot_round` (vertices relaxed in a Bellman-Ford round), `edge_relaxed`, `pivots_chosen` (P, W, overflow), `queue_inserted` / `queue_prepended` / `queue_pulled` (the batch and B_i), `vertices_completed` (W below B'). Level 0 is the base case: its `queue_inserted` are heap pushes and `vertex_extracted` are pops, each completing a vertex.
+- **Replay.** The UI (`frontend/js/duan-trace.js`) rebuilds the call stack from these events, so every call keeps its own D.
+- **Parameters.** Small graphs barely recurse with the default k and t (a 10-vertex graph gives k = 1, t = 2). Simulations therefore accept `parameters: {k, t}` (1..8); the UI defaults to k = 2, t = 1.
 
 Implementation notes:
 
@@ -137,7 +143,7 @@ Implementation notes:
   1. Add a value to `AlgorithmType`.
   2. Add an entry in `AlgorithmCatalog`.
   3. Add a case in `AlgorithmFactory::createAlgorithm`.
-  4. Map its event actions in `Responses::step`.
+  4. Give it a command type, add it to `Trace`, and map its actions in a `Responses::step` overload.
 - **New queue** (for Dijkstra and the Duan base case):
   1. Implement the `PriorityQueue` concept.
   2. Add a value to `PriorityQueueType`.

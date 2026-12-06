@@ -19,7 +19,8 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 
 **Visualize**: step through an algorithm on a small graph.
 
-- **Algorithm and queue**: pick them with the tiles in the dock. Tiles marked *soon* are either planned but not yet in the backend catalog, or listed with `traceable: false` (benchmark-only, currently Duan et al.). They become selectable once the backend can trace them.
+- **Algorithm and queue**: pick them with the tiles in the dock. Tiles marked *soon* are either planned but not yet in the backend catalog, or listed with `traceable: false` (benchmark-only). They become selectable once the backend can trace them.
+- **Parameters** (Duan only): sliders for k (1–4) and t (1–3), sent as `parameters` with each simulation. The defaults k = 2, t = 1 give a small graph several recursion levels.
 - **Editing tools**:
   - **Move** (V): drag vertices, pan and zoom. Click a vertex or an edge to open its action popover: *set as source*, *connect to…* and *delete* for a vertex; *edit weight* and *delete* for an edge. Double-clicking a vertex sets the source; double-clicking an edge edits its weight. Delete/Backspace removes the selection.
   - **Node** (A): click empty space to add a vertex.
@@ -30,8 +31,8 @@ The sun/moon button in the sidebar switches between the dark (default) and light
   - Rearrange (Cytoscape CoSE layout), fit to view, clear (eraser), undo and redo.
 - **Undo/redo**: Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (Cmd on macOS), or the toolbar arrows. Every edit is one step: add, delete, link, weight change, direction switch, drag, rearrange, generate and clear. Undo also restores the source vertex.
 - After every edit the backend re-runs the simulation (`POST /api/simulations`). The UI keeps your position in the trace.
-- **HUD** (toggle at top right): the priority queue, sorted by key, and the distance/predecessor table. Hover a row or a vertex to highlight its current shortest path. Double-click a row to make that vertex the source.
-- **Playback**: Play/Pause (Space), step (← / →), first/last (Home / End), the scrubber, and the speed (×1, ×2, ×4, ×8 steps per second). Each step is shown as a tag (Init, Extract, Examine, Relax, Skip, Settle, Done) and one line of detail.
+- **HUD** (toggle at top right): the priority queue, sorted by key, and the distance/predecessor table. For Duan, a **Calls** panel shows the recursion, outermost call first. Each call shows its level (or *base*), bound B, completed / budget, sources S, pivots P, |W|, and the last pulled batch with its bound B_i. The active call is highlighted, and the queue panel shows *its* D (the heap in the base case). On the canvas, the active call's sources have a dashed blue ring and its pivots are filled blue. Hover a row or a vertex to highlight its current shortest path. Double-click a row to make that vertex the source.
+- **Playback**: Play/Pause (Space), step (← / →), first/last (Home / End), the scrubber, and the speed (×1, ×2, ×4, ×8 steps per second). Each step is shown as a tag (Dijkstra: Init, Extract, Examine, Relax, Skip, Settle, Done; Duan: Start, Call, Round, Relax, Pivots, Insert, Prepend, Pull, Base, Push, Pop, Complete, Return, Done) and one line of detail.
 
 **Benchmark**: compare (algorithm × queue) variants.
 
@@ -56,11 +57,12 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 | `js/layout.js` | Initial grid, circle and force layouts (the backend returns no coordinates) |
 | `js/graph-canvas.js` | Cytoscape rendering and stylesheet (built from CSS variables), editing tools, action popover, weight editor |
 | `js/trace.js` | Replays the step trace into a state (distances, predecessors, queue, settled vertices) and describes each step |
+| `js/duan-trace.js` | The same for Duan: also rebuilds the call stack (each call's bound, sources, pivots, W, batch and its own D) |
 | `js/visualizer.js` | Visualize view controller: tiles, generator, playback, HUD. Holds the display metadata for algorithms and queues (`ALGORITHM_META`, `QUEUE_META`, `PLANNED_*`) |
 | `js/line-chart.js` | SVG line chart with whiskers, direct labels, a crosshair tooltip and highlight of the line under the pointer |
 | `js/benchmark.js` | Benchmark view controller: sweep planning, running, verdict, table, export |
 
-**New algorithm or queue in the backend**: it appears automatically from the catalog. To give it a proper icon and short label, add an entry to `ALGORITHM_META` or `QUEUE_META`. A new algorithm also needs its step actions handled in `trace.js`. Remove its `PLANNED_*` placeholder once it's real. Until the backend marks it `traceable`, it stays a *soon* tile in Visualize but already runs in Benchmark.
+**New algorithm or queue in the backend**: it appears automatically from the catalog. To give it a proper icon and short label, add an entry to `ALGORITHM_META` or `QUEUE_META`. A new algorithm also needs a trace replay like `trace.js` / `duan-trace.js`; `Visualizer` picks one by the simulation's `algorithm`. Remove its `PLANNED_*` placeholder once it's real. Until the backend marks it `traceable`, it stays a *soon* tile in Visualize but already runs in Benchmark.
 
 **Theme colours**: all colours are CSS variables in `css/style.css`. The Cytoscape stylesheet reads them through `GraphCanvas.stylesheet()`, so changing a variable updates the graph too.
 
