@@ -58,7 +58,7 @@ void BatchQueue::insert(int vertex, double key) {
   entries.push_back({vertex, key});
   ++size_;
 
-  if (entries.size() > batch_size_) {
+  if (entries.size() > blocks_[block].split_at) {
     split(block);
   }
 }
@@ -196,6 +196,7 @@ int BatchQueue::newBlock(double upper) {
     free_blocks_.pop_back();
   }
   blocks_[block].upper = upper;
+  blocks_[block].split_at = batch_size_;
   return block;
 }
 
@@ -234,33 +235,50 @@ void BatchQueue::remove(int vertex) {
   --size_;
 }
 
-// Splits a D1 block at its median: the smaller half becomes a new block just before it. Keys equal
-// to the median stay on one side, so the later block's keys are strictly above the new block's
-// bound and bounds stay distinct.
+// Splits a D1 block at its median: the smaller part becomes a new block just before it. A group of
+// keys equal to the median stays on one side, whichever balances the split better, so the later
+// block's keys are strictly above the new block's bound and bounds stay distinct.
+//
+// With many equal keys the split can be lopsided, or impossible if all keys are equal. A block
+// that stays large then waits for max(M/2, size/2) more entries before the next attempt, so split
+// work stays amortized O(1) per insert instead of O(M) for every insert into that block.
 void BatchQueue::split(int block) {
   auto& entries = blocks_[block].entries;
-  const std::size_t middle = entries.size() / 2;
-  std::nth_element(entries.begin(), entries.begin() + middle, entries.end(), byKey);
-  const double median = entries[middle].key;
+  const std::size_t size = entries.size();
+  std::nth_element(entries.begin(), entries.begin() + static_cast<std::ptrdiff_t>(size / 2),
+                   entries.end(), byKey);
+  const double median = entries[size / 2].key;
 
-  auto boundary = std::partition(entries.begin(), entries.end(),
-                                 [median](const Entry& entry) { return entry.key < median; });
-  if (boundary == entries.begin()) {
-    boundary = std::partition(entries.begin(), entries.end(),
-                              [median](const Entry& entry) { return entry.key <= median; });
-  }
-  // Every key equal: the block cannot be split.
-  if (boundary == entries.end()) {
+  // Arrange as [< median][== median][> median]; either boundary of the middle group can split.
+  const auto less = std::partition(entries.begin(), entries.end(),
+                                   [median](const Entry& entry) { return entry.key < median; });
+  const auto equal = std::partition(less, entries.end(),
+                                    [median](const Entry& entry) { return entry.key == median; });
+  const auto balance = [size](std::size_t lower) { return std::min(lower, size - lower); };
+  const std::size_t below = static_cast<std::size_t>(less - entries.begin());
+  const std::size_t through = static_cast<std::size_t>(equal - entries.begin());
+  const std::size_t lower_size = balance(below) >= balance(through) ? below : through;
+
+  const auto waitFor = [this](std::size_t remaining) {
+    return std::max(batch_size_, remaining + std::max(batch_size_ / 2, remaining / 2));
+  };
+
+  if (lower_size == 0 || lower_size == size) {  // every key equal
+    blocks_[block].split_at = waitFor(size);
     reindex(block);
     return;
   }
 
-  const auto lower_size = boundary - entries.begin();
-  const double lower_upper = std::max_element(entries.begin(), boundary, byKey)->key;
+  const auto boundary = entries.begin() + static_cast<std::ptrdiff_t>(lower_size);
+  const double lower_upper =
+      lower_size == through ? median : std::max_element(entries.begin(), boundary, byKey)->key;
   const int lower = newBlock(lower_upper);  // may reallocate blocks_
   auto& source = blocks_[block].entries;
-  blocks_[lower].entries.assign(source.begin(), source.begin() + lower_size);
-  source.erase(source.begin(), source.begin() + lower_size);
+  const auto source_boundary = source.begin() + static_cast<std::ptrdiff_t>(lower_size);
+  blocks_[lower].entries.assign(source.begin(), source_boundary);
+  source.erase(source.begin(), source_boundary);
+  blocks_[lower].split_at = waitFor(lower_size);
+  blocks_[block].split_at = waitFor(source.size());
   reindex(lower);
   reindex(block);
   inserted_.insert({lower_upper, lower});

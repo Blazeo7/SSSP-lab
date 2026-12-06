@@ -16,7 +16,7 @@ namespace sp {
 // every key of the next one), but the entries inside a block are not. Two block sequences exist:
 // - D0: blocks added by batchPrepend, smallest first;
 // - D1: blocks filled by insert, looked up by their upper bound. A block over M entries is split
-//   at its median.
+//   at its median (keeping groups of equal keys together).
 // pull only selects the M smallest entries from the front blocks; nothing is ever fully sorted.
 //
 // Each vertex appears at most once, with the smallest key it was given. Removal is lazy: emptied
@@ -55,6 +55,9 @@ class BatchQueue {
   struct Block {
     std::vector<Entry> entries;
     double upper{0.0};
+    // A D1 block splits once it holds more entries than this: M, or more after a split that a
+    // group of equal keys made lopsided (see split()).
+    std::size_t split_at{0};
   };
 
   struct Location {
