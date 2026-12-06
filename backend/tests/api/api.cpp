@@ -96,10 +96,42 @@ TEST(RequestValidatorTest, BenchmarkRejectsOversizedGraph) {
   }
 }
 
-TEST(RequestValidatorTest, SimulationRejectsUntraceableAlgorithm) {
+TEST(RequestValidatorTest, SimulationChecksDuanParameters) {
+  Json body = lineGraphRequest();
+  body["parameters"] = {{"k", 2}, {"t", 1}};
+  EXPECT_EQ(validationField(body), "parameters");  // dijkstra takes none
+
+  body["algorithm"] = "duan";
+  EXPECT_EQ(validationField(body), "<no error>");
+  body["parameters"]["k"] = 0;
+  EXPECT_EQ(validationField(body), "parameters.k");
+  body["parameters"] = {{"k", 2}, {"t", 9}};
+  EXPECT_EQ(validationField(body), "parameters.t");
+}
+
+TEST(SimulationControllerTest, ReturnsDuanTrace) {
+  sp::SimulationService service;
+  sp::api::SimulationController controller(service);
+
   Json body = lineGraphRequest();
   body["algorithm"] = "duan";
-  EXPECT_EQ(validationField(body), "algorithm");
+  body["parameters"] = {{"k", 2}, {"t", 1}};
+  httplib::Request request;
+  request.body = body.dump();
+  httplib::Response response;
+  controller.simulate(request, response);
+
+  ASSERT_EQ(response.status, 200);
+  const Json result = Json::parse(response.body);
+  const Json& steps = result["steps"];
+  EXPECT_EQ(result["algorithm"], "duan");
+  EXPECT_EQ(steps.front()["action"], "algorithm_started");
+  EXPECT_EQ(steps.front()["k"], 2);
+  EXPECT_EQ(steps.front()["levels"], 2);  // ceil(log2 4) / t
+  EXPECT_EQ(steps[1]["action"], "call_started");
+  EXPECT_TRUE(steps[1]["bound"].is_null());  // the top call's bound is infinite
+  EXPECT_EQ(steps.back()["action"], "algorithm_finished");
+  EXPECT_EQ(result["result"]["distances"], Json::parse("[0.0, 2.0, 5.0, null]"));
 }
 
 TEST(SimulationControllerTest, ReturnsStepsAndNullForUnreachable) {
@@ -154,7 +186,7 @@ TEST_F(ApiServerTest, EndToEnd) {
   EXPECT_EQ(algorithms[0]["id"], "dijkstra");
   EXPECT_EQ(algorithms[0]["traceable"], true);
   EXPECT_EQ(algorithms[1]["id"], "duan");
-  EXPECT_EQ(algorithms[1]["traceable"], false);
+  EXPECT_EQ(algorithms[1]["traceable"], true);
 
   auto generated = cli.Post("/api/graphs/generate", R"({"type":"grid","vertexCount":9})",
                             "application/json");

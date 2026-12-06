@@ -19,6 +19,9 @@ struct Limits {
   static constexpr std::size_t kBenchmarkMaxSizes = 20;
   static constexpr int kBenchmarkMaxRepetitions = 50;
   static constexpr int kBenchmarkMaxThreads = 256;  // the service caps it at the available cores
+  // Duan parameters a simulation may set (the defaults for small graphs give k = 1 or 2).
+  static constexpr int kDuanMaxK = 8;
+  static constexpr int kDuanMaxT = 8;
 };
 
 struct SimulationInput {

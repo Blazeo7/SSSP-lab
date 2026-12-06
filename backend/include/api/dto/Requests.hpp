@@ -36,12 +36,19 @@ struct GeneratorDto {
   static GeneratorDto fromJson(const JsonReader& json);
 };
 
-// { "algorithm": "dijkstra", "queue": "binary_heap", "source": 0, "graph": GraphDto }
+// { "algorithm": "duan", "queue": "binary_heap", "source": 0, "graph": GraphDto,
+//   "parameters": { "k": 2, "t": 1 } }   (parameters optional, Duan only)
+struct DuanParametersDto {
+  int k;
+  int t;
+};
+
 struct SimulationRequestDto {
   std::string algorithm;
   std::string queue;
   int source;
   GraphDto graph;
+  std::optional<DuanParametersDto> parameters;
 
   static SimulationRequestDto fromJson(const Json& body);
 };

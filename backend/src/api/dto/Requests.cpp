@@ -48,6 +48,11 @@ SimulationRequestDto SimulationRequestDto::fromJson(const Json& body) {
   dto.queue = json.optional<std::string>("queue", "binary_heap");
   dto.source = json.optional<int>("source", 0);
   dto.graph = GraphDto::fromJson(json.object("graph"));
+  if (json.has("parameters")) {
+    const JsonReader parameters = json.object("parameters");
+    dto.parameters =
+        DuanParametersDto{parameters.required<int>("k"), parameters.required<int>("t")};
+  }
   return dto;
 }
 

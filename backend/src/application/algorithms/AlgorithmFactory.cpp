@@ -6,6 +6,7 @@
 
 #include "domain/algorithms/dijkstra/Dijkstra.hpp"
 #include "domain/algorithms/duan/Duan.hpp"
+#include "domain/algorithms/duan/SteppedDuan.hpp"
 #include "domain/commands/CommandSink.hpp"
 #include "domain/priority_queue/BoostBinaryHeap.hpp"
 #include "domain/priority_queue/BoostFibonacciHeap.hpp"
@@ -42,18 +43,47 @@ std::unique_ptr<IAlgorithm> createDijkstra(const AlgorithmConfig& config,
 
 std::unique_ptr<IAlgorithm> createDuan(const AlgorithmConfig& config,
                                        std::shared_ptr<const Graph> graph) {
+  const DuanParameters parameters =
+      config.duan_parameters.value_or(DuanParameters::forVertexCount(graph->vertex_count()));
   switch (config.queue) {
     case PriorityQueueType::BinaryHeap: {
       using Queue = BoostBinaryHeap<QueueEntry, QueueEntryCompare>;
-      return std::make_unique<Duan<Queue>>(std::move(graph), Queue{}, config.source);
+      return std::make_unique<Duan<Queue>>(std::move(graph), Queue{}, config.source, parameters);
     }
     case PriorityQueueType::FibonacciHeap: {
       using Queue = BoostFibonacciHeap<QueueEntry, QueueEntryCompare>;
-      return std::make_unique<Duan<Queue>>(std::move(graph), Queue{}, config.source);
+      return std::make_unique<Duan<Queue>>(std::move(graph), Queue{}, config.source, parameters);
     }
     case PriorityQueueType::CustomBinaryHeap: {
       using Queue = CustomBinaryHeap<QueueEntry, QueueEntryCompare>;
-      return std::make_unique<Duan<Queue>>(std::move(graph), Queue{}, config.source);
+      return std::make_unique<Duan<Queue>>(std::move(graph), Queue{}, config.source, parameters);
+    }
+  }
+  throw std::invalid_argument("Unsupported priority queue");
+}
+
+// The readable, traced Duan for the visualizer.
+std::unique_ptr<IAlgorithm> createSteppedDuan(const AlgorithmConfig& config,
+                                              std::shared_ptr<const Graph> graph,
+                                              std::vector<DuanCommand>& trace) {
+  const DuanParameters parameters =
+      config.duan_parameters.value_or(DuanParameters::forVertexCount(graph->vertex_count()));
+  using Sink = VectorCommandSink<DuanCommand>;
+  switch (config.queue) {
+    case PriorityQueueType::BinaryHeap: {
+      using Queue = BoostBinaryHeap<QueueEntry, QueueEntryCompare>;
+      return std::make_unique<SteppedDuan<Queue, Sink>>(std::move(graph), Queue{}, Sink{trace},
+                                                        config.source, parameters);
+    }
+    case PriorityQueueType::FibonacciHeap: {
+      using Queue = BoostFibonacciHeap<QueueEntry, QueueEntryCompare>;
+      return std::make_unique<SteppedDuan<Queue, Sink>>(std::move(graph), Queue{}, Sink{trace},
+                                                        config.source, parameters);
+    }
+    case PriorityQueueType::CustomBinaryHeap: {
+      using Queue = CustomBinaryHeap<QueueEntry, QueueEntryCompare>;
+      return std::make_unique<SteppedDuan<Queue, Sink>>(std::move(graph), Queue{}, Sink{trace},
+                                                        config.source, parameters);
     }
   }
   throw std::invalid_argument("Unsupported priority queue");
@@ -93,8 +123,10 @@ std::unique_ptr<IAlgorithm> AlgorithmFactory::createTraced(const AlgorithmConfig
       auto& commands = trace.emplace<std::vector<DijkstraCommand>>();
       return createDijkstra(config, finalized(std::move(graph)), VectorCommandSink{commands});
     }
-    case AlgorithmType::Duan:
-      throw std::invalid_argument("Duan has no step trace yet");
+    case AlgorithmType::Duan: {
+      auto& commands = trace.emplace<std::vector<DuanCommand>>();
+      return createSteppedDuan(config, finalized(std::move(graph)), commands);
+    }
   }
   throw std::invalid_argument("Unsupported algorithm");
 }

@@ -113,6 +113,19 @@ SimulationInput RequestValidator::validate(SimulationRequestDto dto) {
   if (!AlgorithmCatalog::traceable(input.config.algorithm)) {
     throw ValidationError("algorithm", "has no visualization yet");
   }
+  if (dto.parameters) {
+    if (input.config.algorithm != AlgorithmType::Duan) {
+      throw ValidationError("parameters", "only apply to duan");
+    }
+    const auto [k, t] = *dto.parameters;
+    if (k < 1 || k > Limits::kDuanMaxK) {
+      throw ValidationError("parameters.k", "must be in 1.." + std::to_string(Limits::kDuanMaxK));
+    }
+    if (t < 1 || t > Limits::kDuanMaxT) {
+      throw ValidationError("parameters.t", "must be in 1.." + std::to_string(Limits::kDuanMaxT));
+    }
+    input.config.duan_parameters = DuanParameters{k, t};
+  }
 
   validateGraph(dto.graph.graph);
   if (dto.source < 0 || dto.source >= dto.graph.graph.vertex_count) {

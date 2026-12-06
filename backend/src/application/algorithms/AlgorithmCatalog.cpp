@@ -20,7 +20,7 @@ const std::vector<AvailableAlgorithm>& AlgorithmCatalog::algorithms() {
        {PriorityQueueType::BinaryHeap,
         PriorityQueueType::FibonacciHeap,
         PriorityQueueType::CustomBinaryHeap},
-       false},
+       true},
   };
   return algorithms;
 }
