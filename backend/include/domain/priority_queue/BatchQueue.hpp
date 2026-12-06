@@ -2,8 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <deque>
-#include <set>
 #include <span>
 #include <utility>
 #include <vector>
@@ -83,8 +81,10 @@ class BatchQueue {
   std::vector<int> free_blocks_;
   std::vector<Location> locations_;
 
-  std::deque<int> prepended_;                     // D0
-  std::set<std::pair<double, int>> inserted_;     // D1: (upper bound, block); bounds are distinct
+  // Both sequences are vectors stored back to front, so the front block is back() and taking it
+  // is pop_back(). Vectors keep their capacity across runs, unlike std::deque / std::set nodes.
+  std::vector<int> prepended_;                       // D0
+  std::vector<std::pair<double, int>> inserted_;     // D1: (upper bound, block), bounds distinct
 
   std::vector<Entry> staged_;
   std::vector<int> new_blocks_;
@@ -97,6 +97,9 @@ class BatchQueue {
   void fillBlock(int block, std::span<const Entry> entries);
   void reindex(int block);
   void remove(int vertex);
+
+  [[nodiscard]] int findInserted(double key) const;
+  void addInserted(double upper, int block);
 
   void split(int block);
   void buildBlocks(std::size_t begin, std::size_t end, std::size_t chunk);
