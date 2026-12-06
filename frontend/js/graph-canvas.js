@@ -113,6 +113,8 @@ export class GraphCanvas {
       settled: cssVar('--red'),
       settledFill: cssVar('--settled-fill'),
       source: cssVar('--source'),
+      frontier: cssVar('--frontier'),
+      frontierFill: cssVar('--frontier-fill'),
       path: cssVar('--path'),
       muted: cssVar('--text-3'),
       mono: cssVar('--mono'),
@@ -139,6 +141,10 @@ export class GraphCanvas {
         },
       },
       { selector: 'node.vertex.queued', style: { 'border-color': c.queued, 'background-color': c.queuedFill, color: c.queued } },
+      // Duan: sources of the active call (dashed) and the pivots among them (filled).
+      // Before `current` and `settled`, so those still win.
+      { selector: 'node.vertex.frontier', style: { 'border-color': c.frontier, 'border-style': 'dashed', 'border-width': 3 } },
+      { selector: 'node.vertex.pivot', style: { 'border-color': c.frontier, 'border-style': 'solid', 'border-width': 4, 'background-color': c.frontierFill } },
       {
         selector: 'node.vertex.current',
         style: {
@@ -432,6 +438,8 @@ export class GraphCanvas {
           else if (s.extracted[i]) classes.push('settled');
           else if (s.queue.has(i)) classes.push('queued');
           if (s.finished && s.dist[i] === null) classes.push('unreachable');
+          if (s.frontier?.has(i)) classes.push('frontier');
+          if (s.pivots?.has(i)) classes.push('pivot');
         }
         if (this.pathVertices.has(i)) classes.push('on-path');
         if (this.hover === i) classes.push(deleting ? 'hover-delete' : 'hover');

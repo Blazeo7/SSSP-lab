@@ -66,6 +66,14 @@
             <div class="tiles tiles-2" id="vis-algorithms" role="radiogroup" aria-label="Algorithm"></div>
           </section>
 
+          <section class="block params" id="vis-params" hidden>
+            <h2 class="label" data-icon="bolt">Parameters</h2>
+            <div class="params-grid">
+              <label class="field" title="k: Bellman-Ford rounds in FindPivots; a source is a pivot if it reaches k vertices; the base case pops k + 1"><span class="label">k <output class="range-out" id="duan-k-out">2</output></span><input type="range" id="duan-k" min="1" max="4" value="2" data-out="duan-k-out"></label>
+              <label class="field" title="t: a level-l call pulls batches of 2^((l-1)·t) vertices; fewer levels for larger t"><span class="label">t <output class="range-out" id="duan-t-out">1</output></span><input type="range" id="duan-t" min="1" max="3" value="1" data-out="duan-t-out"></label>
+            </div>
+          </section>
+
           <section class="block">
             <h2 class="label" data-icon="heap">Priority queue</h2>
             <div class="tiles tiles-3" id="vis-queues" role="radiogroup" aria-label="Priority queue"></div>
@@ -114,8 +122,12 @@
             <button type="button" class="btn ghost float float-tr" id="hud-toggle" aria-pressed="true" data-icon="panel"><span>HUD</span></button>
 
             <aside class="hud" id="hud" aria-label="Algorithm state">
+              <section class="hud-section hud-calls" id="calls-section" hidden>
+                <h2 class="label">Calls <span class="count" id="calls-params"></span></h2>
+                <ol class="calls" id="calls-list"></ol>
+              </section>
               <section class="hud-section">
-                <h2 class="label">Queue <span class="count" id="pq-count">0</span></h2>
+                <h2 class="label"><span id="pq-title">Queue</span> <span class="count" id="pq-count">0</span></h2>
                 <ol class="pq" id="pq-list"></ol>
                 <p class="pq-empty" id="pq-empty">–</p>
               </section>
@@ -138,7 +150,9 @@
               <li><span class="lg lg-source"></span>Source</li>
               <li><span class="lg lg-queued"></span>Queue</li>
               <li><span class="lg lg-current"></span>Active</li>
-              <li><span class="lg lg-settled"></span>Settled</li>
+              <li data-only="duan"><span class="lg lg-frontier"></span>Sources</li>
+              <li data-only="duan"><span class="lg lg-pivot"></span>Pivot</li>
+              <li><span class="lg lg-settled"></span><span data-label-dijkstra>Settled</span><span data-label-duan>Complete</span></li>
               <li><span class="lg-line lg-tree"></span>Tree</li>
               <li><span class="lg-line lg-path"></span>Path</li>
             </ul>
