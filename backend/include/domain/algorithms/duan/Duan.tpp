@@ -54,8 +54,7 @@ Duan<Q>::Duan(std::shared_ptr<const Graph> graph, Q queue, int source, DuanParam
       prepends_(levels_ + 1),
       reached_(levels_ + 1),
       complete_(graph_->vertex_count(), false),
-      in_reached_(graph_->vertex_count(), 0),
-      marks_(graph_->vertex_count(), 0) {
+      marks_(graph_->vertex_count()) {
   const std::size_t vertex_count = static_cast<std::size_t>(graph_->vertex_count());
 
   if (source < 0 || static_cast<std::size_t>(source) >= vertex_count) {
@@ -213,11 +212,11 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
   // U <- U + {x in W : d[x] < B'}: FindPivots completed the short trees of non-pivot sources.
   const std::uint64_t in_u = ++epoch_;
   for (std::size_t i = start; i < completed_.size(); ++i) {
-    marks_[completed_[i]] = in_u;
+    marks_[completed_[i]].other = in_u;
   }
   for (const int x : reached_[level]) {
-    if (distances_[x] < result && marks_[x] != in_u) {
-      marks_[x] = in_u;
+    if (distances_[x] < result && marks_[x].other != in_u) {
+      marks_[x].other = in_u;
       complete(x);
     }
   }
@@ -241,7 +240,7 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
 
   const std::uint64_t in_reached = ++epoch_;
   for (const int x : sources) {
-    in_reached_[x] = in_reached;
+    marks_[x].reached = in_reached;
     reached.push_back(x);
   }
 
@@ -271,12 +270,12 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
 
         // A vertex improved again in a later round must relax its edges again, so the rounds
         // deduplicate separately from W.
-        if (marks_[v] != in_round) {
-          marks_[v] = in_round;
+        if (marks_[v].other != in_round) {
+          marks_[v].other = in_round;
           round_current_.push_back(v);
         }
-        if (in_reached_[v] != in_reached) {
-          in_reached_[v] = in_reached;
+        if (marks_[v].reached != in_reached) {
+          marks_[v].reached = in_reached;
           reached.push_back(v);
         }
       }
@@ -292,7 +291,7 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
   // A depth-first search per source over tight edges inside W, stopped after k vertices.
   for (const int root : sources) {
     const std::uint64_t visited = ++epoch_;
-    marks_[root] = visited;
+    marks_[root].other = visited;
     stack_.assign(1, root);
     std::size_t count = 0;
 
@@ -303,9 +302,9 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
 
       for (const Edge& edge : graph_->neighbors(u)) {
         const int v = edge.to;
-        if (in_reached_[v] == in_reached && marks_[v] != visited &&
+        if (marks_[v].reached == in_reached && marks_[v].other != visited &&
             distances_[u] + edge.weight == distances_[v]) {
-          marks_[v] = visited;
+          marks_[v].other = visited;
           stack_.push_back(v);
         }
       }
@@ -344,7 +343,7 @@ double Duan<Q>::baseCase(double bound, std::span<const int> sources) {
     const int u = static_cast<int>(entry.nodeId);
     base_handles_[u].reset();
 
-    marks_[u] = popped_here;
+    marks_[u].other = popped_here;
     complete(u);
     ++popped;
     last = entry.priority;
@@ -353,7 +352,7 @@ double Duan<Q>::baseCase(double bound, std::span<const int> sources) {
       const int v = edge.to;
       const double candidate = distances_[u] + edge.weight;
 
-      if (marks_[v] == popped_here || candidate > distances_[v] || candidate >= bound) {
+      if (marks_[v].other == popped_here || candidate > distances_[v] || candidate >= bound) {
         continue;
       }
       if (candidate < distances_[v]) {

@@ -93,11 +93,15 @@ class Duan : public IAlgorithm {
   // One bit per vertex, so it stays in cache.
   std::vector<bool> complete_;
 
-  // Set membership by epoch: `marks[v] == epoch` means "v is in the set", and a new epoch empties
-  // the set in O(1). `in_reached_` is W during FindPivots; `marks_` serves short-lived sets (one
-  // Bellman-Ford round, one pivot search, one base case, one call's U).
-  std::vector<std::uint64_t> in_reached_;
-  std::vector<std::uint64_t> marks_;
+  // Set membership by epoch: `mark == epoch` means "v is in the set", and a new epoch empties the
+  // set in O(1). `reached` is W during FindPivots; `other` serves short-lived sets (one
+  // Bellman-Ford round, one pivot search, one base case, one call's U). Both marks of a vertex
+  // share a cache line, because FindPivots checks them together for every edge.
+  struct Marks {
+    std::uint64_t reached{0};
+    std::uint64_t other{0};
+  };
+  std::vector<Marks> marks_;
   std::uint64_t epoch_{0};
 
   bool finished_{false};
