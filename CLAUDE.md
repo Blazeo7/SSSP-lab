@@ -97,6 +97,6 @@ Key design points that span several files:
   - Ties: the paper assumes distinct path lengths. Pull and the base case never split a group of equal keys, and all bounds are strict. Predecessors change only on strict improvement, while `≤` still re-routes vertices (Remark 3.4).
   - FindPivots counts each source's tight-edge reach inside W, capped at k. Ties make the tight edges a DAG rather than a forest, so a vertex can count for several sources. That only adds pivots, so the |P| ≤ |W|/k bound can be exceeded on graphs with many ties.
   - D is `BatchQueue` (`domain/priority_queue/BatchQueue.hpp`, code in `src/domain/priority_queue/BatchQueue.cpp`), one per level ≥ 1. It is not swappable: the `Q` parameter only drives the base-case Dijkstra.
-  - A completed vertex is erased from every level's D. An entry whose key a lower level has since lowered stays in D with its old key, as in the paper.
+  - A completed vertex is marked in a 1-bit `complete_` flag and dropped from pulled batches (erasing it from every level's D costs L cache misses). An entry whose key a lower level has since lowered stays in D with its old key, as in the paper.
   - Set membership (W, one Bellman-Ford round, one base case, one call's U) uses epoch-stamped arrays, so emptying a set costs O(1).
 - **Graph** is an adjacency list. `add_edge` rejects negative or non-finite weights. Undirected graphs store both directions but count the edge once.
