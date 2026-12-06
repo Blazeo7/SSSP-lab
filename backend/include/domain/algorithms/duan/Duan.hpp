@@ -11,6 +11,7 @@
 
 #include "domain/algorithms/IAlgorithm.hpp"
 #include "domain/graph/Graph.hpp"
+#include "domain/priority_queue/BatchQueue.hpp"
 #include "domain/priority_queue/PriorityQueueConcept.hpp"
 #include "domain/priority_queue/QueueEntry.hpp"
 
@@ -26,7 +27,7 @@ struct DuanParameters {
 };
 
 // Duan et al. (arXiv 2504.17033): recursive bounded multi-source shortest paths (BMSSP).
-// Current increment: FindPivots shrinks each call's frontier; D is a plain priority queue `Q`.
+// Each level's D is a BatchQueue (Lemma 3.3). `Q` is only the heap of the base-case Dijkstra.
 //
 // Ties: the paper assumes distinct path lengths. Here, batches never split a group of equal keys,
 // so every returned vertex is strictly below the returned bound.
@@ -64,17 +65,21 @@ class Duan : public IAlgorithm {
   std::vector<double> distances_;
   std::vector<int> predecessors_;
 
-  // At most one call per level is active at a time, so each level owns one queue (D) and its
-  // handles. Level 0 is the base case's heap.
-  std::vector<Q> queues_;
-  std::vector<std::vector<std::optional<typename Q::Handle>>> handles_;
-  // Vertices pushed into a level's queue, so its handles are reset in O(touched), not O(n).
-  std::vector<std::vector<int>> touched_;
+  // At most one call per level is active at a time, so each level >= 1 owns one D, at index
+  // level - 1.
+  std::vector<BatchQueue> batch_queues_;
+
+  // The base case's heap and handles. Pushed vertices are listed so that the handles are reset in
+  // O(touched), not O(n).
+  Q base_queue_;
+  std::vector<std::optional<typename Q::Handle>> base_handles_;
+  std::vector<int> base_touched_;
 
   // Per level: the batch pulled from D (the sources of the call one level down), K, and the set W
   // that FindPivots reached (added to U at the end of the call).
   std::vector<std::vector<int>> batches_;
   std::vector<std::vector<int>> prepends_;
+  std::vector<BatchQueue::Entry> prepend_entries_;
   std::vector<std::vector<int>> reached_;
 
   // FindPivots scratch. It runs to completion before any recursion, so one set is enough.
@@ -85,7 +90,6 @@ class Duan : public IAlgorithm {
 
   // Each call appends the vertices it completes (U); a caller's U_i is the range after its mark.
   std::vector<int> completed_;
-  std::vector<bool> complete_;
 
   // Set membership by epoch: `marks[v] == epoch` means "v is in the set", and a new epoch empties
   // the set in O(1). `in_reached_` is W during FindPivots; `marks_` serves short-lived sets (one
@@ -101,12 +105,9 @@ class Duan : public IAlgorithm {
   double bmssp(int level, double bound, std::span<const int> sources);
   void findPivots(int level, double bound, std::span<const int> sources);
   double baseCase(double bound, std::span<const int> sources);
-  double pull(int level, std::size_t count, double bound);
 
-  void insert(int level, int vertex, double key);
+  void baseInsert(int vertex, double key);
   void complete(int vertex);
-  void dropCompleted(int level);
-  void clearLevel(int level);
 
   [[nodiscard]] std::size_t budget(int level) const noexcept;
 };

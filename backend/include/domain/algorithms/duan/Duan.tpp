@@ -47,13 +47,12 @@ Duan<Q>::Duan(std::shared_ptr<const Graph> graph, Q queue, int source, DuanParam
       levels_(duan_detail::levelsFor(graph_->vertex_count(), parameters.t)),
       distances_(graph_->vertex_count(), INF),
       predecessors_(graph_->vertex_count(), -1),
-      handles_(levels_ + 1,
-               std::vector<std::optional<typename Q::Handle>>(graph_->vertex_count())),
-      touched_(levels_ + 1),
+      batch_queues_(static_cast<std::size_t>(levels_), BatchQueue(graph_->vertex_count())),
+      base_queue_(std::move(queue)),
+      base_handles_(graph_->vertex_count()),
       batches_(levels_ + 1),
       prepends_(levels_ + 1),
       reached_(levels_ + 1),
-      complete_(graph_->vertex_count(), false),
       in_reached_(graph_->vertex_count(), 0),
       marks_(graph_->vertex_count(), 0) {
   const std::size_t vertex_count = static_cast<std::size_t>(graph_->vertex_count());
@@ -65,8 +64,7 @@ Duan<Q>::Duan(std::shared_ptr<const Graph> graph, Q queue, int source, DuanParam
     throw std::invalid_argument("Duan parameters k and t must be at least 1");
   }
 
-  queue.clear();
-  queues_.assign(levels_ + 1, queue);
+  base_queue_.clear();
 }
 
 template <PriorityQueue Q>
@@ -75,11 +73,10 @@ Duan<Q>::Duan(Graph graph, Q queue, int source)
 
 template <PriorityQueue Q>
 void Duan<Q>::reset() {
-  // Every call clears its own level on exit, so the queues and handles are already empty.
+  // Every call empties its own queue on exit, so the queues and handles are already empty.
   std::fill(distances_.begin(), distances_.end(), INF);
   std::fill(predecessors_.begin(), predecessors_.end(), -1);
   completed_.clear();
-  std::fill(complete_.begin(), complete_.end(), false);
   finished_ = false;
 }
 
@@ -144,13 +141,14 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
     return baseCase(bound, sources);
   }
 
+  auto& queue = batch_queues_[level - 1];
+  queue.reset(duan_detail::pow2(static_cast<long long>(level - 1) * parameters_.t), bound);
+
   findPivots(level, bound, sources);
   for (const int x : pivots_) {
-    insert(level, x, distances_[x]);
+    queue.insert(x, distances_[x]);
   }
 
-  const std::size_t batch_size =
-      duan_detail::pow2(static_cast<long long>(level - 1) * parameters_.t);
   const std::size_t limit = budget(level);
   const std::size_t start = completed_.size();
 
@@ -158,14 +156,8 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
   auto& prepend = prepends_[level];
   double result = bound;
 
-  while (completed_.size() - start < limit) {
-    dropCompleted(level);
-    if (queues_[level].empty()) {
-      result = bound;
-      break;
-    }
-
-    const double batch_bound = pull(level, batch_size, bound);
+  while (completed_.size() - start < limit && !queue.empty()) {
+    const double batch_bound = queue.pull(batch);
     const std::size_t mark = completed_.size();
     const double reached = bmssp(level - 1, batch_bound, batch);
     result = std::min(reached, bound);
@@ -187,7 +179,7 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
         }
 
         if (candidate >= batch_bound && candidate < bound) {
-          insert(level, v, candidate);
+          queue.insert(v, candidate);
         } else if (candidate >= reached && candidate < batch_bound) {
           prepend.push_back(v);
         }
@@ -200,11 +192,13 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
         prepend.push_back(x);
       }
     }
+    prepend_entries_.clear();
     for (const int v : prepend) {
       if (distances_[v] >= reached) {
-        insert(level, v, distances_[v]);
+        prepend_entries_.push_back({v, distances_[v]});
       }
     }
+    queue.batchPrepend(prepend_entries_);
   }
 
   // U <- U + {x in W : d[x] < B'}: FindPivots completed the short trees of non-pivot sources.
@@ -219,7 +213,7 @@ double Duan<Q>::bmssp(int level, double bound, std::span<const int> sources) {
     }
   }
 
-  clearLevel(level);
+  queue.clear();
   return result;
 }
 
@@ -320,10 +314,10 @@ void Duan<Q>::findPivots(int level, double bound, std::span<const int> sources) 
 template <PriorityQueue Q>
 double Duan<Q>::baseCase(double bound, std::span<const int> sources) {
   const std::uint64_t popped_here = ++epoch_;
-  auto& queue = queues_[0];
+  auto& queue = base_queue_;
 
   for (const int x : sources) {
-    insert(0, x, distances_[x]);
+    baseInsert(x, distances_[x]);
   }
 
   const std::size_t limit = static_cast<std::size_t>(parameters_.k) + 1;
@@ -339,7 +333,7 @@ double Duan<Q>::baseCase(double bound, std::span<const int> sources) {
 
     const QueueEntry entry = queue.pop();
     const int u = static_cast<int>(entry.nodeId);
-    handles_[0][u].reset();
+    base_handles_[u].reset();
 
     marks_[u] = popped_here;
     complete(u);
@@ -357,75 +351,39 @@ double Duan<Q>::baseCase(double bound, std::span<const int> sources) {
         distances_[v] = candidate;
         predecessors_[v] = u;
       }
-      insert(0, v, candidate);
+      baseInsert(v, candidate);
     }
   }
 
-  clearLevel(0);
+  queue.clear();
+  for (const int v : base_touched_) {
+    base_handles_[v].reset();
+  }
+  base_touched_.clear();
   return result;
 }
 
-// Moves the `count` smallest keys of D into the level's batch, extended over keys equal to the
-// last one taken. Returns the smallest key left in D, or `bound` if D is empty.
+// The heap keeps the smaller key: the new key is never above the stored one.
 template <PriorityQueue Q>
-double Duan<Q>::pull(int level, std::size_t count, double bound) {
-  auto& queue = queues_[level];
-  auto& batch = batches_[level];
-  batch.clear();
-  double last = -INF;
-
-  while (true) {
-    dropCompleted(level);
-    if (queue.empty()) {
-      return bound;
-    }
-    if (batch.size() >= count && queue.top().priority != last) {
-      return queue.top().priority;
-    }
-
-    const QueueEntry entry = queue.pop();
-    handles_[level][entry.nodeId].reset();
-    batch.push_back(static_cast<int>(entry.nodeId));
-    last = entry.priority;
-  }
-}
-
-// D keeps the smaller key: the new key is never above the stored one (stored >= current distance).
-template <PriorityQueue Q>
-void Duan<Q>::insert(int level, int vertex, double key) {
-  auto& handle = handles_[level][vertex];
+void Duan<Q>::baseInsert(int vertex, double key) {
+  auto& handle = base_handles_[vertex];
   if (handle.has_value()) {
-    queues_[level].decreaseKey(*handle, key);
+    base_queue_.decreaseKey(*handle, key);
   } else {
-    handle = queues_[level].push(QueueEntry{static_cast<std::size_t>(vertex), key});
-    touched_[level].push_back(vertex);
+    handle = base_queue_.push(QueueEntry{static_cast<std::size_t>(vertex), key});
+    base_touched_.push_back(vertex);
   }
 }
 
+// A completed vertex leaves every level's D instead of being pulled again. It was completed inside
+// each of those calls after it entered their D, so each of them relaxes its edges from U anyway.
+// Other entries keep their key even if a lower level lowered the distance since, as in the paper.
 template <PriorityQueue Q>
 void Duan<Q>::complete(int vertex) {
   completed_.push_back(vertex);
-  complete_[vertex] = true;
-}
-
-// Entries of vertices that are already complete are dropped instead of being pulled again. Such a
-// vertex was completed inside this call after it entered D, so this level has relaxed its edges.
-// Other entries keep their key even if a lower level lowered the distance since, as in the paper.
-template <PriorityQueue Q>
-void Duan<Q>::dropCompleted(int level) {
-  auto& queue = queues_[level];
-  while (!queue.empty() && complete_[queue.top().nodeId]) {
-    handles_[level][queue.pop().nodeId].reset();
+  for (auto& queue : batch_queues_) {
+    queue.erase(vertex);
   }
-}
-
-template <PriorityQueue Q>
-void Duan<Q>::clearLevel(int level) {
-  queues_[level].clear();
-  for (const int v : touched_[level]) {
-    handles_[level][v].reset();
-  }
-  touched_[level].clear();
 }
 
 // A call at level l stops after completing k * 2^(l * t) vertices.
