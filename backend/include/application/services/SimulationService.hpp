@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "application/algorithms/AlgorithmConfig.hpp"
-#include "domain/commands/DijkstraCommand.hpp"
+#include "domain/commands/Trace.hpp"
 
 namespace sp {
 
@@ -11,7 +11,7 @@ struct SimulationResult {
   AlgorithmConfig config;
   // Every visualizable step in execution order. The client replays it (forward/backward/seek),
   // so the backend keeps no per-simulation state.
-  std::vector<DijkstraCommand> events;
+  Trace events;
   std::vector<double> distances;
   std::vector<int> predecessors;
 };

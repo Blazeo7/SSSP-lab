@@ -59,23 +59,6 @@ std::unique_ptr<IAlgorithm> createDuan(const AlgorithmConfig& config,
   throw std::invalid_argument("Unsupported priority queue");
 }
 
-template <typename Sink>
-std::unique_ptr<IAlgorithm> createAlgorithm(const AlgorithmConfig& config,
-                                            std::shared_ptr<const Graph> graph,
-                                            Sink sink) {
-  switch (config.algorithm) {
-    case AlgorithmType::Dijkstra:
-      return createDijkstra(config, std::move(graph), std::move(sink));
-    case AlgorithmType::Duan:
-      if constexpr (Sink::enabled) {
-        throw std::invalid_argument("Duan has no step trace yet");
-      } else {
-        return createDuan(config, std::move(graph));
-      }
-  }
-  throw std::invalid_argument("Unsupported algorithm");
-}
-
 }  // namespace
 
 Graph buildGraph(const GraphConfig& config) {
@@ -93,14 +76,27 @@ std::unique_ptr<IAlgorithm> AlgorithmFactory::create(const AlgorithmConfig& conf
 
 std::unique_ptr<IAlgorithm> AlgorithmFactory::create(const AlgorithmConfig& config,
                                                      std::shared_ptr<const Graph> graph) {
-  return createAlgorithm(config, std::move(graph), NullCommandSink{});
+  switch (config.algorithm) {
+    case AlgorithmType::Dijkstra:
+      return createDijkstra(config, std::move(graph), NullCommandSink{});
+    case AlgorithmType::Duan:
+      return createDuan(config, std::move(graph));
+  }
+  throw std::invalid_argument("Unsupported algorithm");
 }
 
 std::unique_ptr<IAlgorithm> AlgorithmFactory::createTraced(const AlgorithmConfig& config,
                                                            Graph graph,
-                                                           std::vector<DijkstraCommand>& trace) {
-  return createAlgorithm(config, finalized(std::move(graph)),
-                         VectorCommandSink{trace});
+                                                           Trace& trace) {
+  switch (config.algorithm) {
+    case AlgorithmType::Dijkstra: {
+      auto& commands = trace.emplace<std::vector<DijkstraCommand>>();
+      return createDijkstra(config, finalized(std::move(graph)), VectorCommandSink{commands});
+    }
+    case AlgorithmType::Duan:
+      throw std::invalid_argument("Duan has no step trace yet");
+  }
+  throw std::invalid_argument("Unsupported algorithm");
 }
 
 }  // namespace sp

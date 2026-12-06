@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <string>
+#include <variant>
 
 #include "application/algorithms/AlgorithmCatalog.hpp"
 
@@ -104,9 +105,13 @@ Json Responses::step(std::size_t index, const DijkstraCommand& c) {
 
 Json Responses::simulation(const SimulationResult& result) {
   Json steps = Json::array();
-  for (std::size_t i = 0; i < result.events.size(); ++i) {
-    steps.push_back(step(i, result.events[i]));
-  }
+  std::visit(
+      [&steps](const auto& commands) {
+        for (std::size_t i = 0; i < commands.size(); ++i) {
+          steps.push_back(step(i, commands[i]));
+        }
+      },
+      result.events);
 
   Json distances = Json::array();
   for (double d : result.distances) {
@@ -121,7 +126,7 @@ Json Responses::simulation(const SimulationResult& result) {
       {"algorithm", AlgorithmCatalog::toId(result.config.algorithm)},
       {"queue", AlgorithmCatalog::toId(result.config.queue)},
       {"source", result.config.source},
-      {"stepCount", result.events.size()},
+      {"stepCount", steps.size()},
       {"steps", steps},
       {"result", {{"distances", distances}, {"predecessors", predecessors}}},
   };
