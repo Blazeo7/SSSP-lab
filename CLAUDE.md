@@ -81,7 +81,7 @@ Key design points that span several files:
   - `step()`/`run()` drive a fine-grained state machine (`DijkstraPhase`). The simulation uses this path.
   - `runFast()` resets state and runs a tight loop. Benchmarks use this path: each worker does one untimed warm-up run, then waits on a start latch, then runs its timed repetitions.
   - Both share `relax()` and `handles_`. Keep the two paths semantically equivalent. Benchmarks check that all variants produce the same distances (`matchesReference`).
-- **Duan (BMSSP)** lives in `domain/algorithms/duan/`. It is plain recursion (depth ≈ log^(1/3) n) with one queue, one handle array and scratch buffers per level, because at most one call per level is active at a time.
+- **Duan (BMSSP)** lives in `domain/algorithms/duan/`. It is plain recursion (depth ≈ log^(1/3) n) with one `BatchQueue` and scratch buffers per level, because at most one call per level is active at a time.
   - Defaults are k = ⌊log^(1/3) n⌋ and t = ⌊log^(2/3) n⌋. Tests override them with `DuanParameters` (e.g. k=2, t=1) to force deep recursion on small graphs.
   - Ties: the paper assumes distinct path lengths. Pull and the base case never split a group of equal keys, and all bounds are strict. Predecessors change only on strict improvement, while `≤` still re-routes vertices (Remark 3.4).
   - FindPivots counts each source's tight-edge reach inside W, capped at k. Ties make the tight edges a DAG rather than a forest, so a vertex can count for several sources. That only adds pivots, so the |P| ≤ |W|/k bound can be exceeded on graphs with many ties.
