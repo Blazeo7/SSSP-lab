@@ -1,5 +1,9 @@
 #pragma once
 
+#ifndef DIJKSTRA_TPP
+#include "Dijkstra.hpp"
+#endif
+
 #include <stdexcept>
 
 namespace sp {

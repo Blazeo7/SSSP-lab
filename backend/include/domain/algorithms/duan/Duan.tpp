@@ -1,5 +1,9 @@
 #pragma once
 
+#ifndef DUAN_TPP
+#include "Duan.hpp"
+#endif
+
 #include <algorithm>
 #include <bit>
 #include <cmath>

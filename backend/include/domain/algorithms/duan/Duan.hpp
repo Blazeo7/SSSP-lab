@@ -99,4 +99,6 @@ class Duan : public IAlgorithm {
 
 }  // namespace sp
 
+#define DUAN_TPP
 #include "domain/algorithms/duan/Duan.tpp"
+#undef DUAN_TPP

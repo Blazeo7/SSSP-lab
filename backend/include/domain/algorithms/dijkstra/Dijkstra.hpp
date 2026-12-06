@@ -78,4 +78,6 @@ class Dijkstra : public IAlgorithm {
 
 }  // namespace sp
 
+#define DIJKSTRA_TPP
 #include "domain/algorithms/dijkstra/Dijkstra.tpp"
+#undef DIJKSTRA_TPP
