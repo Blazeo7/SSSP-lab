@@ -38,6 +38,17 @@ ctest --test-dir build                                                      # al
 - The backend is Linux only (CPU pinning uses `sched_getaffinity`, `pthread_setaffinity_np` and `/sys` topology).
 - Warnings: `-Wall -Wextra -Wpedantic`. The build is currently warning-free; keep it that way.
 
+## Speed progress (Duan)
+
+`docs/speed_progress.md` records how fast Duan et al. is at every step of its implementation, compared with Dijkstra. **After every change that can affect Duan's speed** (`domain/algorithms/duan/`, `BatchQueue`, or anything they use), in this session or any later one:
+
+1. Measure with `tools/speed/measure.sh` (working tree by default; pass a revision to measure a commit). It builds `tools/speed/bench.cpp` at `-O3`, runs it pinned to one CPU on fixed 10⁶-vertex graphs, and prints a Markdown table row per graph. Don't build or run anything else while it measures.
+2. Add a row to the summary tables and a section under **Steps**: what limited the previous version (with evidence such as counters, profiles or phase timings), what changed, and the measured effect, including "no measurable change".
+3. Compare a step through its ratio to Dijkstra measured in the same run: noise is ±3–5%. If the machine or conditions changed, re-measure the previous revision in the same session.
+4. Commit the update as `docs:` together with, or right after, the change.
+
+Benchmarks through the REST API can silently hit a stale backend process; for numbers that go into this file, use the script.
+
 ## Frontend
 
 `frontend/` is a static UI: plain ES modules with no build step and no npm (Node isn't installed). The graph is drawn with Cytoscape.js, vendored in `frontend/vendor/`; the benchmark chart is hand-built SVG. Serve it with `python3 -m http.server 5173 -d frontend`. It talks to the API at `http://127.0.0.1:8080/api` by default. See `frontend/README.md` for the module map.
