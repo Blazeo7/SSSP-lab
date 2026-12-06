@@ -68,6 +68,9 @@ int main(int argc, char** argv) {
     for (const auto& edge : edges.edges) {
       graph.add_edge(edge.from, edge.to, edge.weight);
     }
+    if constexpr (requires { graph.finalize(); }) {  // CSR adjacency (newer revisions)
+      graph.finalize();
+    }
     const auto shared = std::make_shared<const sp::Graph>(std::move(graph));
 
     sp::Dijkstra<Custom> dijkstra(shared, Custom{}, sp::NullCommandSink{}, 0);

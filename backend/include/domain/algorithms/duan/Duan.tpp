@@ -69,7 +69,7 @@ Duan<Q>::Duan(std::shared_ptr<const Graph> graph, Q queue, int source, DuanParam
 
 template <PriorityQueue Q>
 Duan<Q>::Duan(Graph graph, Q queue, int source)
-    : Duan(std::make_shared<const Graph>(std::move(graph)), std::move(queue), source) {}
+    : Duan(finalized(std::move(graph)), std::move(queue), source) {}
 
 template <PriorityQueue Q>
 void Duan<Q>::reset() {

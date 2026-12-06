@@ -6,6 +6,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -62,7 +63,7 @@ class Dijkstra : public IAlgorithm {
   DijkstraPhase phase_{DijkstraPhase::Initialize};
   int current_vertex_{-1};
 
-  const std::vector<Edge>* current_neighbors_{nullptr};
+  std::span<const Edge> current_neighbors_;
   Edge current_edge_{-1, 0.0};
   std::size_t edge_index_{0};
 

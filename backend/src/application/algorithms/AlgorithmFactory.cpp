@@ -83,11 +83,12 @@ Graph buildGraph(const GraphConfig& config) {
   for (const auto& edge : config.edges) {
     graph.add_edge(edge.from, edge.to, edge.weight);
   }
+  graph.finalize();
   return graph;
 }
 
 std::unique_ptr<IAlgorithm> AlgorithmFactory::create(const AlgorithmConfig& config, Graph graph) {
-  return create(config, std::make_shared<const Graph>(std::move(graph)));
+  return create(config, finalized(std::move(graph)));
 }
 
 std::unique_ptr<IAlgorithm> AlgorithmFactory::create(const AlgorithmConfig& config,
@@ -98,7 +99,7 @@ std::unique_ptr<IAlgorithm> AlgorithmFactory::create(const AlgorithmConfig& conf
 std::unique_ptr<IAlgorithm> AlgorithmFactory::createTraced(const AlgorithmConfig& config,
                                                            Graph graph,
                                                            std::vector<DijkstraCommand>& trace) {
-  return createAlgorithm(config, std::make_shared<const Graph>(std::move(graph)),
+  return createAlgorithm(config, finalized(std::move(graph)),
                          VectorCommandSink{trace});
 }
 
