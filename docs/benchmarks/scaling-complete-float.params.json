@@ -1,0 +1,45 @@
+{
+  "format": "sssp-benchmark-parameters",
+  "version": 1,
+  "name": "scaling-complete-float",
+  "sweep": "size",
+  "size": {
+    "from": 250,
+    "to": 2000,
+    "steps": 4,
+    "spacing": "log",
+    "averageDegree": 4
+  },
+  "density": {
+    "vertexCount": 100000,
+    "from": 2,
+    "to": 64,
+    "steps": 6
+  },
+  "graph": {
+    "type": "complete",
+    "integerWeights": false,
+    "directed": true,
+    "connected": true,
+    "minWeight": 1,
+    "maxWeight": 100,
+    "seed": 42
+  },
+  "algorithms": [
+    "dijkstra",
+    "duan"
+  ],
+  "queues": [
+    "binary_heap",
+    "fibonacci_heap",
+    "custom_binary_heap"
+  ],
+  "repetitions": 10,
+  "timing": "sequential",
+  "chart": {
+    "statistic": "median",
+    "measure": "time",
+    "xLog": true,
+    "yLog": true
+  }
+}
