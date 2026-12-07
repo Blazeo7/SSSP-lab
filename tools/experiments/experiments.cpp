@@ -1,7 +1,9 @@
-// Experiments for docs/documentation.typ; results are in docs/data/. Same method as
-// tools/speed/bench.cpp: one warm-up runFast(), then `runs` timed runs, median in ms. Prints CSV.
+// The experiments of docs/documentation.typ that the Benchmark UI can't run, because they set
+// Duan's parameters k and t (the UI's benchmarks are in docs/benchmarks/). Results are in
+// docs/data/. Same method as tools/speed/bench.cpp: one warm-up runFast(), then `runs` timed runs,
+// median in ms. Prints CSV.
 //
-//   experiments scaling|density|params|twolevel [runs]
+//   experiments params|twolevel [runs]
 //
 // Build and run with tools/experiments/run.sh.
 
@@ -17,15 +19,11 @@
 #include "application/graphs/GraphGenerator.hpp"
 #include "domain/algorithms/dijkstra/Dijkstra.hpp"
 #include "domain/algorithms/duan/Duan.hpp"
-#include "domain/priority_queue/BoostBinaryHeap.hpp"
-#include "domain/priority_queue/BoostFibonacciHeap.hpp"
 #include "domain/priority_queue/CustomBinaryHeap.hpp"
 
 namespace {
 
 using Custom = sp::CustomBinaryHeap<sp::QueueEntry, sp::QueueEntryCompare>;
-using Binary = sp::BoostBinaryHeap<sp::QueueEntry, sp::QueueEntryCompare>;
-using Fibonacci = sp::BoostFibonacciHeap<sp::QueueEntry, sp::QueueEntryCompare>;
 
 int runs = 5;
 
@@ -61,65 +59,13 @@ void check(const std::vector<double>& a, const std::vector<double>& b) {
   }
 }
 
-// family,n,m,dijkstra_custom,dijkstra_boost_binary,dijkstra_boost_fibonacci,duan_custom,duan_fibonacci
-void allVariants(const std::string& family, const sp::GeneratorConfig& config) {
-  std::size_t m = 0;
-  const auto graph = build(config, m);
-  sp::Dijkstra<Custom> d_custom(graph, Custom{}, sp::NullCommandSink{}, 0);
-  sp::Dijkstra<Binary> d_binary(graph, Binary{}, sp::NullCommandSink{}, 0);
-  sp::Dijkstra<Fibonacci> d_fib(graph, Fibonacci{}, sp::NullCommandSink{}, 0);
-  sp::Duan<Custom> duan_custom(graph, Custom{}, 0);
-  sp::Duan<Fibonacci> duan_fib(graph, Fibonacci{}, 0);
-  const double t1 = medianMs(d_custom);
-  const double t2 = medianMs(d_binary);
-  const double t3 = medianMs(d_fib);
-  const double t4 = medianMs(duan_custom);
-  const double t5 = medianMs(duan_fib);
-  check(d_custom.distances(), duan_custom.distances());
-  check(d_custom.distances(), d_binary.distances());
-  check(d_custom.distances(), d_fib.distances());
-  std::printf("%s,%d,%zu,%.2f,%.2f,%.2f,%.2f,%.2f\n", family.c_str(), config.vertex_count, m, t1, t2,
-              t3, t4, t5);
-  std::fflush(stdout);
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
-  const std::string mode = argc > 1 ? argv[1] : "scaling";
+  const std::string mode = argc > 1 ? argv[1] : "params";
   if (argc > 2) runs = std::atoi(argv[2]);
 
-  if (mode == "scaling") {
-    std::printf("family,n,m,dijkstra_custom,dijkstra_boost_binary,dijkstra_boost_fibonacci,"
-                "duan_custom,duan_boost_fibonacci\n");
-    const int sizes[] = {10'000, 30'000, 100'000, 300'000, 1'000'000, 3'000'000};
-    for (const int n : sizes) {
-      sp::GeneratorConfig random_int;
-      random_int.vertex_count = n;
-      allVariants("random_int", random_int);
-      sp::GeneratorConfig random_float = random_int;
-      random_float.integer_weights = false;
-      allVariants("random_float", random_float);
-      sp::GeneratorConfig grid = random_int;
-      grid.type = sp::GraphGeneratorType::Grid;
-      allVariants("grid", grid);
-    }
-  } else if (mode == "density") {
-    std::printf("family,n,m,dijkstra_custom,dijkstra_boost_binary,dijkstra_boost_fibonacci,"
-                "duan_custom,duan_boost_fibonacci\n");
-    for (const double degree : {2.0, 4.0, 8.0, 16.0, 32.0, 64.0}) {
-      sp::GeneratorConfig config;
-      config.vertex_count = 100'000;
-      config.average_degree = degree;
-      config.integer_weights = false;
-      allVariants("random_float_deg" + std::to_string(static_cast<int>(degree)), config);
-    }
-    sp::GeneratorConfig complete;
-    complete.type = sp::GraphGeneratorType::Complete;
-    complete.vertex_count = 2'000;
-    complete.integer_weights = false;
-    allVariants("complete_float", complete);
-  } else if (mode == "twolevel") {
+  if (mode == "twolevel") {
     // Paper defaults vs. t chosen so that the recursion has two levels.
     std::printf("family,n,dijkstra_ms,duan_default_ms,k,t,duan_two_level_ms,t2\n");
     for (const int n : {100'000, 1'000'000, 3'000'000}) {

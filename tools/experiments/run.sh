@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the documentation experiments and writes docs/data/<mode>.csv.
 #
-#   tools/experiments/run.sh [mode...]     # defaults: scaling density params twolevel
+#   tools/experiments/run.sh [mode...]     # defaults: params twolevel
 #
 # Builds experiments.cpp with the working tree's backend sources at -O3 and runs it pinned to the
 # last CPU, as tools/speed/measure.sh does. Don't run anything else while it measures.
@@ -18,7 +18,7 @@ g++ -std=c++20 -O3 -DNDEBUG -I"$backend/include" "$root/tools/experiments/experi
 
 cpu=$(( $(nproc) - 1 ))
 modes=("$@")
-[[ ${#modes[@]} -eq 0 ]] && modes=(scaling density params twolevel)
+[[ ${#modes[@]} -eq 0 ]] && modes=(params twolevel)
 for mode in "${modes[@]}"; do
   taskset -c "$cpu" "$work/experiments" "$mode" | grep -v '^#' > "$root/docs/data/$mode.csv"
 done
