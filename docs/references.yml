@@ -1,0 +1,226 @@
+duan2025:
+  type: article
+  title: Breaking the Sorting Barrier for Directed Single-Source Shortest Paths
+  author:
+    - "Duan, Ran"
+    - "Mao, Jiayi"
+    - "Mao, Xiao"
+    - "Shu, Xinkai"
+    - "Yin, Longhui"
+  date: 2025
+  parent:
+    type: proceedings
+    title: Proceedings of the 57th Annual ACM Symposium on Theory of Computing (STOC 2025)
+    publisher: ACM
+  serial-number:
+    arxiv: "2504.17033"
+  url: https://arxiv.org/abs/2504.17033
+
+duan2023:
+  type: article
+  title: A Randomized Algorithm for Single-Source Shortest Path on Undirected Real-Weighted Graphs
+  author:
+    - "Duan, Ran"
+    - "Mao, Jiayi"
+    - "Shu, Xinkai"
+    - "Yin, Longhui"
+  date: 2023
+  parent:
+    type: proceedings
+    title: 2023 IEEE 64th Annual Symposium on Foundations of Computer Science (FOCS)
+    publisher: IEEE
+  serial-number:
+    arxiv: "2307.04139"
+  url: https://arxiv.org/abs/2307.04139
+
+dijkstra1959:
+  type: article
+  title: A Note on Two Problems in Connexion with Graphs
+  author: Dijkstra, Edsger W.
+  date: 1959
+  page-range: 269-271
+  parent:
+    type: periodical
+    title: Numerische Mathematik
+    volume: 1
+  serial-number:
+    doi: 10.1007/BF01386390
+
+bellman1958:
+  type: article
+  title: On a Routing Problem
+  author: Bellman, Richard
+  date: 1958
+  page-range: 87-90
+  parent:
+    type: periodical
+    title: Quarterly of Applied Mathematics
+    volume: 16
+    issue: 1
+  serial-number:
+    doi: 10.1090/qam/102435
+
+ford1956:
+  type: report
+  title: Network Flow Theory
+  author: "Ford, Lester R."
+  date: 1956
+  publisher: RAND Corporation
+  serial-number: "P-923"
+
+fredman1987:
+  type: article
+  title: Fibonacci Heaps and Their Uses in Improved Network Optimization Algorithms
+  author:
+    - "Fredman, Michael L."
+    - "Tarjan, Robert E."
+  date: 1987
+  page-range: 596-615
+  parent:
+    type: periodical
+    title: Journal of the ACM
+    volume: 34
+    issue: 3
+  serial-number:
+    doi: 10.1145/28869.28874
+
+williams1964:
+  type: article
+  title: "Algorithm 232: Heapsort"
+  author: Williams, J. W. J.
+  date: 1964
+  page-range: 347-348
+  parent:
+    type: periodical
+    title: Communications of the ACM
+    volume: 7
+    issue: 6
+
+cormen2022:
+  type: book
+  title: Introduction to Algorithms
+  author:
+    - "Cormen, Thomas H."
+    - "Leiserson, Charles E."
+    - "Rivest, Ronald L."
+    - "Stein, Clifford"
+  edition: 4
+  date: 2022
+  publisher: MIT Press
+
+thorup1999:
+  type: article
+  title: Undirected Single-Source Shortest Paths with Positive Integer Weights in Linear Time
+  author: Thorup, Mikkel
+  date: 1999
+  page-range: 362-394
+  parent:
+    type: periodical
+    title: Journal of the ACM
+    volume: 46
+    issue: 3
+  serial-number:
+    doi: 10.1145/316542.316548
+
+haeupler2024:
+  type: article
+  title: Universal Optimality of Dijkstra via Beyond-Worst-Case Heaps
+  author:
+    - "Haeupler, Bernhard"
+    - "Hladík, Richard"
+    - "Rozhoň, Václav"
+    - "Tarjan, Robert E."
+    - "Tětek, Jakub"
+  date: 2024
+  parent:
+    type: proceedings
+    title: 2024 IEEE 65th Annual Symposium on Foundations of Computer Science (FOCS)
+    publisher: IEEE
+  serial-number:
+    arxiv: "2311.11793"
+  url: https://arxiv.org/abs/2311.11793
+
+larkin2014:
+  type: article
+  title: A Back-to-Basics Empirical Study of Priority Queues
+  author:
+    - "Larkin, Daniel H."
+    - "Sen, Siddhartha"
+    - "Tarjan, Robert E."
+  date: 2014
+  page-range: 61-72
+  parent:
+    type: proceedings
+    title: Proceedings of the Sixteenth Workshop on Algorithm Engineering and Experiments (ALENEX)
+    publisher: SIAM
+  serial-number:
+    arxiv: "1403.0252"
+
+chen2007:
+  type: report
+  title: Priority Queues and Dijkstra's Algorithm
+  author:
+    - "Chen, Mo"
+    - "Chowdhury, Rezaul Alam"
+    - "Ramachandran, Vijaya"
+    - "Roche, David Lan"
+    - "Tong, Lingling"
+  date: 2007
+  publisher: The University of Texas at Austin, Department of Computer Sciences
+  serial-number: "TR‑07‑54"
+
+boost-heap:
+  type: web
+  title: Boost.Heap
+  author: Blechmann, Tim
+  url: https://www.boost.org/doc/libs/release/doc/html/heap.html
+
+googletest:
+  type: web
+  title: GoogleTest
+  organization: Google
+  url: https://github.com/google/googletest
+
+httplib:
+  type: web
+  title: "cpp-httplib: A C++ header-only HTTP/HTTPS server and client library"
+  author: Hirose, Yuji
+  url: https://github.com/yhirose/cpp-httplib
+
+nlohmann-json:
+  type: web
+  title: "JSON for Modern C++"
+  author: Lohmann, Niels
+  url: https://github.com/nlohmann/json
+
+cytoscape2016:
+  type: article
+  title: "Cytoscape.js: a graph theory library for visualisation and analysis"
+  author:
+    - "Franz, Max"
+    - "Lopes, Christian T."
+    - "Huck, Gerardo"
+    - "Dong, Yue"
+    - "Sumer, Onur"
+    - "Bader, Gary D."
+  date: 2016
+  page-range: 309-311
+  parent:
+    type: periodical
+    title: Bioinformatics
+    volume: 32
+    issue: 2
+  serial-number:
+    doi: 10.1093/bioinformatics/btv557
+
+charged-ieee:
+  type: web
+  title: "charged-ieee: IEEE-style paper template for Typst"
+  organization: Typst
+  url: https://typst.app/universe/package/charged-ieee
+
+vut-ai:
+  type: web
+  title: Pravidla pro využívání umělé inteligence na VUT
+  organization: Vysoké učení technické v Brně
+  url: https://www.vut.cz
