@@ -4,6 +4,7 @@
 
 import { api } from './api.js';
 import { PARAMETERS_FORMAT, PARAMETERS_VERSION, fileStem, parseParameters } from './bench-params.js';
+import { exportChartSvg, svgToPng } from './chart-export.js';
 import { icon } from './icons.js';
 import { renderLineChart } from './line-chart.js';
 import { PLANNED_ALGORITHMS, PLANNED_QUEUES, describeAlgorithm, describeQueue, renderTiles } from './visualizer.js';
@@ -18,6 +19,8 @@ const FAMILY_META = {
 };
 
 const LIMITS = { maxVertices: 5_000_000, maxEdges: 30_000_000, maxPoints: 20, maxRepetitions: 50 };
+// Exported charts have a fixed size, so the files don't depend on the window.
+const EXPORT_CHART_WIDTH = 960;
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 const full = new Intl.NumberFormat('en');
@@ -99,8 +102,8 @@ function logLogSlope(points) {
   return den > 0 ? num / den : null;
 }
 
-function download(name, type, text) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+function download(name, type, content) {
+  const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
@@ -140,6 +143,8 @@ export class Benchmark {
     }
     this.$('#export-csv').addEventListener('click', () => this.exportCsv());
     this.$('#export-json').addEventListener('click', () => this.exportJson());
+    this.$('#export-svg').addEventListener('click', () => this.exportSvg());
+    this.$('#export-png').addEventListener('click', () => this.exportPng());
     this.$('#params-export').addEventListener('click', () => this.exportParameters());
     const file = this.$('#params-file');
     this.$('#params-import').addEventListener('click', () => file.click());
@@ -452,8 +457,7 @@ export class Benchmark {
     const hasRows = Boolean(this.results?.rows.length);
     this.$('#chart-empty').hidden = hasRows;
     this.$('#chart').hidden = !hasRows;
-    this.$('#export-csv').disabled = !hasRows;
-    this.$('#export-json').disabled = !hasRows;
+    for (const id of ['#export-csv', '#export-json', '#export-svg', '#export-png']) this.$(id).disabled = !hasRows;
     this.renderChart();
     this.renderLegend();
     this.renderFindings();
@@ -466,6 +470,10 @@ export class Benchmark {
       chart.replaceChildren();
       return;
     }
+    renderLineChart(chart, this.chartConfig());
+  }
+
+  chartConfig() {
     const stat = this.chartOption('chart-stat');
     const statName = { median: 'Median', mean: 'Mean', min: 'Minimum' }[stat];
     const measureKey = this.chartOption('chart-measure');
@@ -473,7 +481,7 @@ export class Benchmark {
     const sweep = this.results.plan.sweep;
     const unit = measure.unit;
 
-    renderLineChart(chart, {
+    return {
       series: this.seriesData(),
       xLabel: sweep === 'size' ? 'Vertices (N)' : 'Average degree (M / N)',
       yLabel: measure.label(statName),
@@ -487,7 +495,7 @@ export class Benchmark {
         const edges = row ? `, M = ${full.format(row.edgeCount)}` : '';
         return sweep === 'size' ? `N = ${full.format(v)}${edges}` : `Degree ${v} (N = ${full.format(row?.vertexCount ?? 0)}${edges})`;
       },
-    });
+    };
   }
 
   renderLegend() {
@@ -638,6 +646,37 @@ export class Benchmark {
     // `parameters` makes a results file importable: it reruns the same benchmark.
     const parameters = { ...this.results.parameters, name: this.name(), chart: this.chartSettings() };
     download(`${this.fileStem()}.json`, 'application/json', JSON.stringify({ startedAt, parameters, settings, measurements: rows }, null, 2));
+  }
+
+  /** The current chart at a fixed size, as a standalone SVG ({ markup, width, height }). */
+  exportableChart() {
+    const box = document.createElement('div');
+    box.style.cssText = `position: fixed; left: -100000px; top: 0; width: ${EXPORT_CHART_WIDTH}px;`;
+    document.body.appendChild(box);
+    try {
+      renderLineChart(box, this.chartConfig());
+      const svg = box.querySelector('svg');
+      return svg ? exportChartSvg(svg, this.seriesData()) : null;
+    } finally {
+      box.remove();
+    }
+  }
+
+  exportSvg() {
+    if (!this.results?.rows.length) return;
+    const chart = this.exportableChart();
+    if (chart) download(`${this.fileStem()}.svg`, 'image/svg+xml', chart.markup);
+  }
+
+  async exportPng() {
+    if (!this.results?.rows.length) return;
+    const chart = this.exportableChart();
+    if (!chart) return;
+    try {
+      download(`${this.fileStem()}.png`, 'image/png', await svgToPng(chart));
+    } catch (error) {
+      this.setError(error.message);
+    }
   }
 
   // ------------------------------------------------------------ parameters
