@@ -40,6 +40,7 @@ then play, step or seek. The queue contents, distances and predecessors update a
 Time every (algorithm × queue) variant on generated graphs of growing size or density.
 Shows a chart, the fitted growth exponent, a comparison at the largest size and a table of measurements.
 All variants are checked against the same distances. Results export to CSV or JSON.
+The benchmark parameters can be saved to a file and imported again, so a run can be repeated exactly.
 
 ![Benchmark](docs/screenshots/benchmark.png)
 

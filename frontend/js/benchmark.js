@@ -3,6 +3,7 @@
 // progress is visible and a run can be stopped between points.
 
 import { api } from './api.js';
+import { PARAMETERS_FORMAT, PARAMETERS_VERSION, fileStem, parseParameters } from './bench-params.js';
 import { icon } from './icons.js';
 import { renderLineChart } from './line-chart.js';
 import { PLANNED_ALGORITHMS, PLANNED_QUEUES, describeAlgorithm, describeQueue, renderTiles } from './visualizer.js';
@@ -139,6 +140,14 @@ export class Benchmark {
     }
     this.$('#export-csv').addEventListener('click', () => this.exportCsv());
     this.$('#export-json').addEventListener('click', () => this.exportJson());
+    this.$('#params-export').addEventListener('click', () => this.exportParameters());
+    const file = this.$('#params-file');
+    this.$('#params-import').addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+      const [chosen] = file.files;
+      file.value = ''; // choosing the same file again must fire `change` again
+      if (chosen) await this.importParameters(chosen);
+    });
 
     new ResizeObserver(() => {
       if (!this.root.hidden) this.renderChart();
@@ -346,7 +355,7 @@ export class Benchmark {
     if (plan.errors.length || this.controller) return;
 
     this.controller = new AbortController();
-    this.results = { plan, rows: [], startedAt: new Date().toISOString() };
+    this.results = { plan, parameters: this.parameters(), rows: [], startedAt: new Date().toISOString() };
     this.$('#bench-run').disabled = true;
     this.$('#bench-stop').hidden = false;
     const progress = this.$('#bench-progress');
@@ -612,7 +621,7 @@ export class Benchmark {
     const header = ['algorithm', 'queue', 'averageDegree', 'vertexCount', 'edgeCount', 'medianMs', 'meanMs', 'minMs', 'maxMs', 'stddevMs', 'matchesReference', 'threads', 'timesMs'];
     const lines = this.results.rows.map((r) =>
       [r.algorithm, r.queue, r.degree, r.vertexCount, r.edgeCount, r.medianMs, r.meanMs, r.minMs, r.maxMs, r.stddevMs, r.matchesReference, r.threads, `"${r.timesMs.join(';')}"`].join(','));
-    download('benchmark.csv', 'text/csv', [header.join(','), ...lines].join('\n'));
+    download(`${this.fileStem()}.csv`, 'text/csv', [header.join(','), ...lines].join('\n'));
   }
 
   exportJson() {
@@ -626,6 +635,156 @@ export class Benchmark {
       points: plan.points.map(({ n, degree }) => ({ vertexCount: n, averageDegree: degree })),
       variants: plan.variants.map(({ algorithm, queue }) => ({ algorithm, queue })),
     };
-    download('benchmark.json', 'application/json', JSON.stringify({ startedAt, settings, measurements: rows }, null, 2));
+    // `parameters` makes a results file importable: it reruns the same benchmark.
+    const parameters = { ...this.results.parameters, name: this.name(), chart: this.chartSettings() };
+    download(`${this.fileStem()}.json`, 'application/json', JSON.stringify({ startedAt, parameters, settings, measurements: rows }, null, 2));
+  }
+
+  // ------------------------------------------------------------ parameters
+
+  name() {
+    return this.$('#bench-name').value.trim();
+  }
+
+  fileStem() {
+    return fileStem(this.name());
+  }
+
+  chartSettings() {
+    return {
+      statistic: this.chartOption('chart-stat'),
+      measure: this.chartOption('chart-measure'),
+      xLog: this.$('#chart-xlog').checked,
+      yLog: this.$('#chart-ylog').checked,
+    };
+  }
+
+  /** Every setting of the form, in the parameter file format (bench-params.js). */
+  parameters() {
+    const $ = this.$;
+    const value = (id) => Number($(id).value);
+    const inTileOrder = (tiles, selected) => [
+      ...tiles.filter((t) => selected.has(t.id)).map((t) => t.id),
+      ...[...selected].filter((id) => !tiles.some((t) => t.id === id)),
+    ];
+    return {
+      format: PARAMETERS_FORMAT,
+      version: PARAMETERS_VERSION,
+      name: this.name(),
+      sweep: this.radioValue('sweep', 'size'),
+      size: {
+        from: value('#size-from'),
+        to: value('#size-to'),
+        steps: value('#size-points'),
+        spacing: this.radioValue('spacing', 'log'),
+        averageDegree: value('#size-degree'),
+      },
+      density: {
+        vertexCount: value('#density-n'),
+        from: value('#density-from'),
+        to: value('#density-to'),
+        steps: value('#density-points'),
+      },
+      graph: {
+        type: this.benchType,
+        integerWeights: $('#bench-integer').checked,
+        directed: $('#bench-directed').checked,
+        connected: $('#bench-connected').checked,
+        minWeight: value('#bench-min'),
+        maxWeight: value('#bench-max'),
+        seed: value('#bench-seed') || 0,
+      },
+      algorithms: inTileOrder(this.algorithmTiles, this.selectedAlgorithms),
+      queues: inTileOrder(this.queueTiles, this.selectedQueues),
+      repetitions: value('#bench-reps'),
+      timing: $('#bench-sequential').checked ? 'sequential' : 'parallel',
+      chart: this.chartSettings(),
+    };
+  }
+
+  exportParameters() {
+    download(`${this.fileStem()}.params.json`, 'application/json', `${JSON.stringify(this.parameters(), null, 2)}\n`);
+  }
+
+  async importParameters(file) {
+    try {
+      const parameters = parseParameters(await file.text());
+      // A file without a name is named after itself.
+      if (!parameters.name) parameters.name = file.name.replace(/(\.params)?\.json$/i, '');
+      const skipped = this.applyParameters(parameters);
+      this.setError(skipped.length ? `Imported ${file.name}, but skipped ${skipped.join('; ')}.` : null);
+    } catch (error) {
+      this.setError(`Could not import ${file.name}. ${error.message}`);
+    }
+  }
+
+  /**
+   * Fills the form from parsed parameters; fields that are undefined keep their current value.
+   * Returns what could not be applied (ids the backend catalog doesn't know).
+   */
+  applyParameters(p) {
+    const $ = this.$;
+    const setValue = (id, v) => {
+      if (v === undefined) return;
+      const input = $(id);
+      input.value = v;
+      // Range sliders update their readouts on `input`.
+      if (input.type === 'range') input.dispatchEvent(new Event('input'));
+    };
+    const setChecked = (id, v) => {
+      if (v !== undefined) $(id).checked = v;
+    };
+    const setRadio = (name, v) => {
+      const input = v === undefined ? null : this.root.querySelector(`input[name="${name}"][value="${v}"]`);
+      if (input) input.checked = true;
+    };
+
+    if (p.name !== undefined) $('#bench-name').value = p.name;
+    setRadio('sweep', p.sweep);
+    setValue('#size-from', p.size.from);
+    setValue('#size-to', p.size.to);
+    setValue('#size-points', p.size.steps);
+    setRadio('spacing', p.size.spacing);
+    setValue('#size-degree', p.size.averageDegree);
+    setValue('#density-n', p.density.vertexCount);
+    setValue('#density-from', p.density.from);
+    setValue('#density-to', p.density.to);
+    setValue('#density-points', p.density.steps);
+
+    const skipped = [];
+    if (p.graph.type !== undefined) {
+      if (this.generators.some((g) => g.id === p.graph.type)) this.benchType = p.graph.type;
+      else skipped.push(`unknown graph family "${p.graph.type}"`);
+    }
+    setChecked('#bench-integer', p.graph.integerWeights);
+    setChecked('#bench-directed', p.graph.directed);
+    setChecked('#bench-connected', p.graph.connected);
+    // Set the maximum first, so the two weight handles never cross on the way.
+    setValue('#bench-max', p.graph.maxWeight);
+    setValue('#bench-min', p.graph.minWeight);
+    setValue('#bench-seed', p.graph.seed);
+
+    // Before the catalog arrives every id is kept; setCatalog then drops the unknown ones.
+    const known = (tiles, ids, kind) => {
+      if (!tiles.length) return ids;
+      const unknown = ids.filter((id) => !tiles.some((t) => t.id === id && !t.soon));
+      if (unknown.length) skipped.push(`unknown ${kind} ${unknown.join(', ')}`);
+      return ids.filter((id) => !unknown.includes(id));
+    };
+    if (p.algorithms) this.selectedAlgorithms = new Set(known(this.algorithmTiles, p.algorithms, 'algorithms'));
+    if (p.queues) this.selectedQueues = new Set(known(this.queueTiles, p.queues, 'heaps'));
+    setValue('#bench-reps', p.repetitions);
+    setChecked('#bench-sequential', p.timing === undefined ? undefined : p.timing === 'sequential');
+
+    setRadio('chart-stat', p.chart.statistic);
+    setRadio('chart-measure', p.chart.measure);
+    setChecked('#chart-xlog', p.chart.xLog);
+    setChecked('#chart-ylog', p.chart.yLog);
+
+    this.renderFamilyTiles();
+    this.renderVariantTiles();
+    this.updatePlan();
+    this.renderResults();
+    return skipped;
   }
 }
