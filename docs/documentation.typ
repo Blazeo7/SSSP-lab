@@ -9,6 +9,22 @@
   text(fill: luma(90), body),
 )
 
+// Padded, captioned container for code and terminal listings so they stand
+// out from the surrounding text.
+#let listing(code, caption) = figure(
+  block(
+    width: 100%,
+    inset: (x: 10pt, y: 8pt),
+    fill: luma(245),
+    radius: 4pt,
+    stroke: 0.5pt + luma(220),
+    align(left, code),
+  ),
+  caption: caption,
+  kind: "listing",
+  supplement: [Listing],
+)
+
 #show: ieee.with(
   title: [Breaking the Sorting Barrier in Practice: \ An Experimental Evaluation of Duan et al.'s SSSP Algorithm],
   authors: (
@@ -599,15 +615,18 @@ variant and reports any mismatch.
 
 *Build and run.* The backend needs Linux, a C++20 compiler, CMake and the
 header-only Boost.Heap library; CMake downloads the remaining dependencies
-on the first configure.
+on the first configure. @lst:build builds and tests the backend, then
+starts it together with a static server for the UI.
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build
-./build/backend/shortest_path_backend --port 8080
-python3 -m http.server 5173 -d frontend
-```
+#listing()[
+  ```sh
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+  ctest --test-dir build
+  ./build/backend/shortest_path_backend --port 8080
+  python3 -m http.server 5173 -d frontend
+  ```
+][Building, testing and starting the backend and the UI.] <lst:build>
 
 The UI is then available at `http://127.0.0.1:5173` and talks to the API
 at `http://127.0.0.1:8080/api`. It has two views.
