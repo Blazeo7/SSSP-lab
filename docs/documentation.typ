@@ -10,15 +10,24 @@
 )
 
 // Padded, captioned container for code and terminal listings so they stand
-// out from the surrounding text.
-#let listing(code, caption) = figure(
+// out from the surrounding text. `numbered: true` prefixes every line of a
+// raw block with its line number (for pseudo-code).
+#let listing(code, caption, numbered: false) = figure(
   block(
     width: 100%,
     inset: (x: 10pt, y: 8pt),
     fill: luma(245),
     radius: 4pt,
     stroke: 0.5pt + luma(220),
-    align(left, code),
+    {
+      show raw.line: it => if numbered {
+        let digits = str(it.count).len()
+        box(width: digits * 0.6em, align(right, text(fill: luma(140), str(it.number))))
+        h(0.8em)
+        it.body
+      } else { it }
+      align(left, code)
+    },
   ),
   caption: caption,
   kind: "listing",
@@ -125,28 +134,18 @@ application. @sec:experiments presents the experiments and @sec:discussion
 discusses them.
 
 = The Single-Source Shortest Path Problem <sec:sssp>
-#outline-note[
-  - Definitions: directed graph $G = (V, E)$, $n = |V|$, $m = |E|$, weight
-    $w: E -> RR_(>=0)$, source $s$, distance $d(v)$, shortest-path tree,
-    predecessors.
-  - Relaxation of an edge and the invariant $hat(d)(v) >= d(v)$
-    @cormen2022.
-  - Model of computation: comparison–addition model (weights are only
-    added and compared). This matters for the lower bound in
-    @sec:barrier and separates this line of work from integer-weight
-    algorithms such as Thorup's @thorup1999.
-  - Scope: non-negative weights, directed graphs (undirected ones are stored
-    as two arcs).
-]
 
-Let $G = (V, E)$ be a directed graph with $n = |V|$ vertices and $m = |E|$
-edges, and let $w: E -> RR_(>=0)$ assign a non-negative weight to every
-edge. The weight of a path is the sum of the weights of its edges. For a
-source $s in V$, the distance $d(v)$ is the smallest weight of a path from
-$s$ to $v$, or $infinity$ if no such path exists. The single-source
-shortest path (SSSP) problem asks for $d(v)$ for every $v in V$. Most
-algorithms also return a predecessor $pi(v)$ for every reachable vertex,
-which together form a shortest-path tree rooted at $s$.
+First, we should define what a SSSP is. It stands for Single-Source Shortest
+Path Problem and describes the task of finding the shortest path in a graph.
+Formally, for this document, we can frame it like this. Let $G = (V, E)$ be
+a directed graph with $n = |V|$ vertices and $m = |E|$ edges, and let
+$w: E -> RR_(>=0)$ assign a non-negative weight to every edge. The weight of
+a path is the sum of the weights of its edges. For a source $s in V$, the
+distance $d(v)$ is the smallest weight of a path from $s$ to $v$, or $infinity$
+if non such path exists. The single-source shortest path (SSSP) problem asks
+for $d(v)$ for every $v in V$. Most algorithms also return a predecessor
+$pi(v)$ for every reachable vertex, which together form a shortest-path tree
+rooted at $s$.
 
 All algorithms in this paper maintain a tentative distance $hat(d)(v)$,
 initialized to $0$ for $s$ and $infinity$ otherwise. They only change it by
@@ -156,67 +155,35 @@ Relaxation keeps the invariant $hat(d)(v) >= d(v)$, because $hat(d)(v)$
 is always the weight of some path @cormen2022. The algorithms differ only in
 the order in which they relax edges, and in how many times.
 
-We work in the _comparison–addition model_: weights are real numbers, and an
-algorithm may only add and compare them. This rules out tricks that use the
-bits of the weights, such as bucketing or word-level parallelism, with which
-integer-weight algorithms run in linear time on undirected graphs
-@thorup1999. The lower bound in @sec:barrier and Duan et al.'s result are
-both statements about this model.
-
-Undirected graphs are handled as directed graphs with two opposite edges
-for each undirected one. Negative weights are out of scope: neither Dijkstra
-nor Duan et al. support them.
+Undirected graphs are handled as directed graphs with two opposite edges for
+each undirected one. We don't allow negative weights as well, neither the
+Dijkstra nor Duan et al. support them.
 
 = Classic Algorithms <sec:classic>
+
+In this chapter, we will explore some of the classic algorithms used to tackle
+this problem. These will later be used to build the foundation for the Duan's
+algorithm and for our comparisons.
+
 == Bellman–Ford
-#outline-note[
-  - Algorithm @bellman1958 @ford1956: $n - 1$ rounds, each relaxes every
-    edge.
-  - Why $O(n m)$: after round $i$ every vertex whose shortest path has at
-    most $i$ edges is final; a shortest path has at most $n - 1$ edges.
-  - Strength: no ordering needed, handles negative weights. Weakness: does
-    the same work again and again.
-  - Relevance here: Duan et al. run only $k$ rounds of it (FindPivots) to
-    shrink the frontier.
-]
-
 The Bellman–Ford algorithm @bellman1958 @ford1956 relaxes every edge of the
-graph in each of $n - 1$ rounds. Its correctness follows from a simple
-induction: after round $i$, every vertex $v$ that has a shortest path with
-at most $i$ edges has $hat(d)(v) = d(v)$. The last edge of such a path was
-relaxed in round $i$, after its tail had become exact in round $i - 1$. A
-shortest path is simple, so it has at most $n - 1$ edges, and $n - 1$ rounds
-are enough. Each round costs $O(m)$, which gives $O(n m)$ in total.
-
-Bellman–Ford needs no ordering of the vertices at all, and it even works with
-negative weights. Its weakness is repetition: a vertex whose distance is
-already final is relaxed again in every round. On a graph whose shortest
-paths have few edges, however, a few rounds are cheap and already settle many
-vertices. Duan et al. use exactly this: a small, fixed number of
-Bellman–Ford rounds is a way to finish short paths without sorting anything.
+graph and repeats it for, at most, $n - 1$ rounds. The interesting part of this
+algorithm is that after $x$ rounds, we are guaranteed to have found all
+shortest paths with $x + 1$ vertices. This algorithm is also quite cheap. We
+don't need any additional data structure or specific order of operations. These
+are one of the main properties, which the Duan et al. algorithm uses to reduce
+the frontier size @duan2025.
 
 == Dijkstra's Algorithm
-#outline-note[
-  - Algorithm @dijkstra1959: repeatedly extract the unsettled vertex with
-    the smallest tentative distance, settle it, relax its outgoing edges.
-  - Correctness sketch: non-negative weights mean the extracted minimum can
-    no longer improve.
-  - Complexity as a function of the queue: $n$ extract-min, $m$
-    decrease-key (or insert with lazy deletion).
-    - Binary heap @williams1964: $O((n + m) log n)$.
-    - Fibonacci heap @fredman1987: $O(1)$ amortized decrease-key, giving
-      $O(m + n log n)$.
-  - Pseudocode (one listing) to be referenced from the implementation
-    section.
-]
 
-Dijkstra's algorithm @dijkstra1959 keeps the vertices whose tentative
-distance is finite but not yet final in a priority queue keyed by
-$hat(d)$. It repeatedly extracts the vertex $u$ with the smallest key,
-declares it _settled_ and relaxes all edges leaving $u$ (@alg:dijkstra).
-Because weights are non-negative, any path to $u$ through a vertex that is
-still in the queue weighs at least the current minimum, so $hat(d)(u)$ can
-no longer improve and $hat(d)(u) = d(u)$.
+Dijkstra's algorithm @dijkstra1959 uses a priority queue to keep vertices whose
+distance is finite but not yet final with their tentative distance as a key. It
+then repeatedly extracts the vertex at the front with the smallest tentative
+distance, finalizes it, relaxes all the outgoing vertices from this vertex and
+puts them in the queue. Because the extracted vertex was the first in the
+queue, its distance is guaranteed to be the minimum, because all the paths
+leading through some other vertices in the queue will have a larger distance.
+For a vertex at the front we can write this as $hat(d)(u) = d(u)$
 
 #figure(
   kind: "algorithm",
@@ -234,14 +201,15 @@ no longer improve and $hat(d)(u) = d(u)$.
 ) <alg:dijkstra>
 
 Every vertex is inserted and extracted at most once, and every edge causes at
-most one decrease-key. The running time is therefore
-$ O(n dot (T_"insert" + T_"extract") + m dot T_"decrease"). $
-With a binary heap @williams1964 all three operations take $O(log n)$, so
-Dijkstra runs in $O((n + m) log n)$. A Fibonacci heap @fredman1987 makes
-insert and decrease-key $O(1)$ amortized while extract-min stays
-$O(log n)$ amortized, which gives $O(m + n log n)$. On sparse graphs, where
-$m = O(n)$, both bounds are $O(n log n)$; the Fibonacci heap only helps
-asymptotically when $m$ is much larger than $n$.
+most one decrease-key. The running time is therefore $ O(n dot (T_"insert"
++ T_"extract") + m dot T_"decrease"). $ With a binary heap @williams1964 all
+three operations take $O(log n)$, so Dijkstra runs in $O((n + m) log n)$.
+A Fibonacci heap @fredman1987 makes insert and decrease-key $O(1)$ amortized
+while extract-min stays $O(log n)$ amortized, which gives $O(m + n log n)$.
+These algorithmic improvements aren't visible on sparse graphs, where $m
+= Omicron(n)$, because in that case both bound are $Omicron(n log n)$. The
+Fibonacci heap only helps asymptotically when $m$ is much larger than $n$ ($m
+>> n$).
 
 == Priority Queues in Practice
 #outline-note[
