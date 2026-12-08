@@ -1,5 +1,6 @@
 #import "@preview/charged-ieee:0.1.3": ieee
 #import "@preview/lovelace:0.3.1": pseudocode-list
+#import "@preview/based:0.2.0": base64
 
 // OUTLINE. Every bullet list below is a plan of what the section will say;
 // replace it with prose as the section gets written.
@@ -25,6 +26,23 @@
   kind: "listing",
   supplement: [Listing],
 )
+
+// Raster image with inverted colours, e.g. a dark-theme diagram on a white
+// page. Typst has no image filters, so the PNG is wrapped in an SVG with an
+// SVG colour-matrix filter.
+#let inverted-image(path, ..args) = context {
+  let data = read(path, encoding: none)
+  let size = measure(image(data))
+  let (w, h) = (str(size.width.pt()), str(size.height.pt()))
+  image(bytes(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='" + w + "' height='" + h + "'>"
+      + "<filter id='invert' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'>"
+      + "<feColorMatrix type='matrix' values='-1 0 0 0 1  0 -1 0 0 1  0 0 -1 0 1  0 0 0 1 0'/>"
+      + "</filter>"
+      + "<image filter='url(#invert)' width='" + w + "' height='" + h + "' href='data:image/png;base64,"
+      + base64.encode(data) + "'/></svg>",
+  ), ..args)
+}
 
 #show: ieee.with(
   title: [Breaking the Sorting Barrier in Practice: \ An Experimental Evaluation of Duan et al.'s SSSP Algorithm],
@@ -413,7 +431,7 @@ implements the algorithms and serves a REST API, and a static web frontend
 that visualizes algorithms and runs benchmarks through that API.
 
 #figure(
-  image("architecture.png", width: 65%),
+  inverted-image("architecture.png", width: 65%),
   caption: [Layers of the backend.],
 ) <fig:architecture>
 
