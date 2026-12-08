@@ -1,4 +1,5 @@
 #import "@preview/charged-ieee:0.1.3": ieee
+#import "@preview/lovelace:0.3.1": pseudocode-list
 
 // OUTLINE. Every bullet list below is a plan of what the section will say;
 // replace it with prose as the section gets written.
@@ -10,24 +11,15 @@
 )
 
 // Padded, captioned container for code and terminal listings so they stand
-// out from the surrounding text. `numbered: true` prefixes every line of a
-// raw block with its line number (for pseudo-code).
-#let listing(code, caption, numbered: false) = figure(
+// out from the surrounding text.
+#let listing(code, caption) = figure(
   block(
     width: 100%,
     inset: (x: 10pt, y: 8pt),
     fill: luma(245),
     radius: 4pt,
     stroke: 0.5pt + luma(220),
-    {
-      show raw.line: it => if numbered {
-        let digits = str(it.count).len()
-        box(width: digits * 0.6em, align(right, text(fill: luma(140), str(it.number))))
-        h(0.8em)
-        it.body
-      } else { it }
-      align(left, code)
-    },
+    align(left, code),
   ),
   caption: caption,
   kind: "listing",
@@ -166,6 +158,7 @@ this problem. These will later be used to build the foundation for the Duan's
 algorithm and for our comparisons.
 
 == Bellman–Ford
+
 The Bellman–Ford algorithm @bellman1958 @ford1956 relaxes every edge of the
 graph and repeats it for, at most, $n - 1$ rounds. The interesting part of this
 algorithm is that after $x$ rounds, we are guaranteed to have found all
@@ -189,15 +182,18 @@ For a vertex at the front we can write this as $hat(d)(u) = d(u)$
   kind: "algorithm",
   supplement: [Algorithm],
   caption: [Dijkstra's algorithm with decrease-key.],
-  align(left, block(inset: (x: 4pt), text(size: 8.5pt)[
-    $hat(d)(v) <- infinity$ for all $v$; $hat(d)(s) <- 0$; $Q <- {s}$ \
-    *while* $Q != emptyset$ *do* \
-    #h(1em) $u <- $ ExtractMin$(Q)$; mark $u$ settled \
-    #h(1em) *for* $(u, v) in E$, $v$ not settled *do* \
-    #h(2em) *if* $hat(d)(u) + w(u, v) < hat(d)(v)$ *then* \
-    #h(3em) $hat(d)(v) <- hat(d)(u) + w(u, v)$; $pi(v) <- u$ \
-    #h(3em) *if* $v in Q$ *then* DecreaseKey$(Q, v)$ *else* Insert$(Q, v)$
-  ])),
+  text(size: 8.5pt, pseudocode-list(
+    booktabs: true,
+    indentation-guide-stroke: 0.5pt + luma(180),
+  )[
+    + $hat(d)(v) <- infinity$ for all $v$; $hat(d)(s) <- 0$; $Q <- {s}$
+    + *while* $Q != emptyset$ *do*
+      + $u <- $ ExtractMin$(Q)$; mark $u$ settled
+      + *for* $(u, v) in E$, $v$ not settled *do*
+        + *if* $hat(d)(u) + w(u, v) < hat(d)(v)$ *then*
+          + $hat(d)(v) <- hat(d)(u) + w(u, v)$; $pi(v) <- u$
+          + *if* $v in Q$ *then* DecreaseKey$(Q, v)$ *else* Insert$(Q, v)$
+  ]),
 ) <alg:dijkstra>
 
 Every vertex is inserted and extracted at most once, and every edge causes at
