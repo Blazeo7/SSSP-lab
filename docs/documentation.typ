@@ -186,13 +186,21 @@ For a vertex at the front we can write this as $hat(d)(u) = d(u)$
     booktabs: true,
     indentation-guide-stroke: 0.5pt + luma(180),
   )[
-    + $hat(d)(v) <- infinity$ for all $v$; $hat(d)(s) <- 0$; $Q <- {s}$
-    + *while* $Q != emptyset$ *do*
-      + $u <- $ ExtractMin$(Q)$; mark $u$ settled
-      + *for* $(u, v) in E$, $v$ not settled *do*
-        + *if* $hat(d)(u) + w(u, v) < hat(d)(v)$ *then*
-          + $hat(d)(v) <- hat(d)(u) + w(u, v)$; $pi(v) <- u$
-          + *if* $v in Q$ *then* DecreaseKey$(Q, v)$ *else* Insert$(Q, v)$
+    + *function* Dijkstra$(G, s)$
+      - $bullet$ _input:_ a directed graph $G = (V, E)$ with edge weights $w$
+        and a source $s in V$
+      - $bullet$ _requirement:_ $w(u, v) >= 0$ for every edge $(u, v) in E$
+      - $bullet$ _returns 1:_ the distances $hat(d)(v) = d(v)$ for all $v in V$
+      - $bullet$ _returns 2:_ the predecessors $pi(v)$, which form a
+        shortest-path tree rooted at $s$
+      + $hat(d)(v) <- infinity$ for all $v$; $hat(d)(s) <- 0$; $Q <- {s}$
+      + *while* $Q != emptyset$ *do*
+        + $u <- $ ExtractMin$(Q)$; mark $u$ settled
+        + *for* $(u, v) in E$, $v$ not settled *do*
+          + *if* $hat(d)(u) + w(u, v) < hat(d)(v)$ *then*
+            + $hat(d)(v) <- hat(d)(u) + w(u, v)$; $pi(v) <- u$
+            + *if* $v in Q$ *then* DecreaseKey$(Q, v)$ *else* Insert$(Q, v)$
+      + *return* $hat(d), pi$
   ]),
 ) <alg:dijkstra>
 
