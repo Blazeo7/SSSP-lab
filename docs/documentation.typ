@@ -182,6 +182,7 @@ For a vertex at the front we can write this as $hat(d)(u) = d(u)$
   kind: "algorithm",
   supplement: [Algorithm],
   caption: [Dijkstra's algorithm with decrease-key.],
+  placement: auto,
   text(size: 8.5pt, pseudocode-list(
     booktabs: true,
     indentation-guide-stroke: 0.5pt + luma(180),
