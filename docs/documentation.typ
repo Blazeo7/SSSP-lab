@@ -274,76 +274,22 @@ handles that support decrease-key. Both store elements in separately
 allocated nodes reached through handles, which our heap avoids.
 
 = The Sorting Barrier <sec:barrier>
-#outline-note[
-  - What it is: Dijkstra settles vertices in increasing order of distance,
-    so it effectively sorts $n$ numbers; any comparison-based sort needs
-    $Omega(n log n)$ comparisons @cormen2022.
-  - Why it happens: the reduction (a star graph whose edge weights are the
-    numbers to sort; Dijkstra's output order is the sorted order). The
-    bound is tight for Dijkstra with Fibonacci heap.
-  - What it does *not* say: SSSP only needs the distances, not their order.
-    The barrier binds algorithms that output vertices in sorted order, not
-    the problem itself.
-  - Dijkstra is still universally optimal *if* the order is required
-    @haeupler2024.
-  - Earlier breaks of the barrier under other assumptions: integer weights
-    @thorup1999, undirected real weights (randomized) @duan2023.
-]
 
-Dijkstra's algorithm extracts the vertices in non-decreasing order of their
-distance. As a side effect, it sorts them. This connects it to sorting, and
-a simple reduction shows that Dijkstra's algorithm cannot beat the sorting
-lower bound. Given numbers $x_1, dots, x_n >= 0$, build a star: a source $s$
-and edges $(s, v_i)$ of weight $x_i$. Running Dijkstra on it extracts
-$v_1, dots, v_n$ in the order of $x_i$, so whatever priority queue it uses
-has sorted the numbers. Any comparison-based sorting algorithm needs
-$log_2 n! = Omega(n log n)$ comparisons in the worst case @cormen2022, so
-Dijkstra's algorithm needs $Omega(n log n)$ time in the comparison–addition
-model, regardless of the queue. With a Fibonacci heap it runs in
-$O(m + n log n)$, so this is tight. This $n log n$ term is called the
-_sorting barrier_.
+Dijkstra's algorithm has to extract the vertices in a non-decreasing order of
+their distance. This means, that the vertices are effectively sorted after the
+algorithm completes @duan2025. The best known general-purpose sorting
+algorithms have $Omega(n log n)$ on average complexity. This is why we call it
+the sorting barrier. The statement of this barrier isn't about the SSSP
+generally though. The problem asks only for the distances, but doesn't specify
+in which order we should find the vertices by distance.
 
-The barrier is a statement about Dijkstra's algorithm, not about the SSSP
-problem. The problem asks only for the distances, not for the order of the
-vertices by distance. In the star above, the distances are just the $x_i$
-themselves and can be written out in $O(n)$ time without comparing anything.
-An algorithm that outputs distances without ever determining their complete
-order is not bound by the sorting lower bound.
-
-Dijkstra's algorithm is still the best possible algorithm _if_ the order is
-part of the output. Haeupler et al. @haeupler2024 showed that, with a
-suitable heap, it is even universally optimal for that task: no algorithm
-does asymptotically better on any fixed graph. To beat it, an algorithm must
-therefore give up the order.
-
-Before 2025, the barrier had been broken only under extra assumptions:
-Thorup's linear-time algorithm needs integer weights and an undirected graph
-@thorup1999, and Duan et al. gave a randomized
-$O(m sqrt(log n log log n))$ algorithm for undirected graphs with real
-weights @duan2023. The directed, real-weighted case remained open.
+Dijkstra's algorithm is still the best possible algorithm _if_ we require the
+algorithm to output the order of vertices by distances @duan2025. Haeupler et al.
+@haeupler2024 showed that, with a suitable heap, it is even universally optimal
+for that task: no algorithm does asymptotically better on any fixed graph. To
+beat it, an algorithm must therefore give up the order.
 
 = Duan et al.: Bounded Multi-Source Shortest Paths <sec:duan>
-#outline-note[
-  - Result @duan2025: deterministic $O(m log^(2 slash 3) n)$ for directed
-    graphs, comparison–addition model; better than $O(m + n log n)$ when
-    $m = o(n log^(1 slash 3) n)$, i.e. on sparse graphs.
-  - Key idea: avoid fully sorting the frontier. Combine Dijkstra (ordered
-    but costly) and Bellman–Ford (unordered, cheap for short paths) through
-    recursion.
-  - BMSSP$(l, B, S)$: bounded multi-source subproblem; level, bound, source
-    set; depth $approx log^(1 slash 3) n$.
-  - FindPivots: $k$ Bellman–Ford rounds; only roots of large shortest-path
-    subtrees become pivots, so $|P| <= |W| slash k$.
-  - The data structure $D$ (Lemma 3.3): Insert, BatchPrepend, Pull; block
-    lists instead of a heap.
-  - Base case: a Dijkstra limited to $k + 1$ vertices.
-  - Parameters $k = floor(log^(1 slash 3) n)$, $t = floor(log^(2 slash 3) n)$.
-  - Assumptions and their price: constant-degree transformation, distinct
-    path lengths (how we handle ties instead).
-  - Back-of-the-envelope expectation: the theoretical gain is a factor of
-    about $log^(1 slash 3) n approx 2.7$ at $n = 10^6$, before constants.
-    Sets up the critical evaluation.
-]
 
 Duan et al. @duan2025 solve SSSP on directed graphs with non-negative real
 weights in $O(m log^(2 slash 3) n)$ deterministic time. On sparse graphs this
@@ -356,7 +302,7 @@ $Theta(n)$ vertices, and ordering them is what costs $log n$ per vertex.
 Duan et al. shrink the frontier instead. If the shortest-path tree below a
 frontier vertex is small, a few Bellman–Ford rounds finish that whole
 subtree without any ordering. Only frontier vertices with large subtrees,
-called _pivots_, need to be ordered, and there are few of them. Applying
+called _pivots_, need to be ordered, and there are fewer of them. Applying
 this idea recursively, with a divide-and-conquer over distance ranges,
 yields the algorithm.
 
@@ -373,11 +319,12 @@ $L approx log^(1 slash 3) n$ levels deep.
 
 *FindPivots.* Each call first runs $k$ rounds of Bellman–Ford from $S$,
 restricted to distances below $B$, and collects the set $W$ of vertices it
-reached. If $W$ grows beyond $k |S|$, every source is kept as a pivot.
-Otherwise, the vertices of $W$ that are complete form trees of tight edges
-hanging from the sources, and only sources whose tree has at least $k$
-vertices become pivots. Hence $|P| <= |W| slash k$, and the frontier
-shrinks by a factor of $k$.
+reached (restricted in a way, that we still update the tentative distance, but
+we cannot proclaim it final). If $W$ grows beyond $k |S|$, every source is kept
+as a pivot. Otherwise, the vertices of $W$ that are complete form trees of
+tight edges hanging from the sources, and only sources whose tree has at least
+$k$ vertices become pivots. Hence, $|P| <= |W| slash k$, and the frontier
+shrinks by a factor of $k$, where $P$ is the set of selected pivots.
 
 *The partial-order queue $D$.* The pivots go into a data structure $D$
 (Lemma 3.3 of @duan2025) with three operations: Insert one key,
@@ -508,6 +455,7 @@ whose `enabled` flag is `false`, and `if constexpr` removes all event code
 at compile time.
 
 == Duan et al. <sec:impl-duan>
+
 #outline-note[
   - Two implementations: fast `Duan<Q>` (benchmarks) and readable
     `SteppedDuan` (visualization), kept equivalent and cross-checked in
@@ -522,9 +470,9 @@ at compile time.
 Duan et al.'s algorithm exists in two implementations that make the same
 decisions. `Duan<Q>` is the fast one that benchmarks run. `SteppedDuan` is
 a readable version with plain containers (a `std::map` as $D$) that records
-every step of the recursion for the visualizer. Tests check that both
-compute the same distances. In both, the template parameter `Q` is the heap
-of the base case only; $D$ is not interchangeable.
+every step of the recursion for the visualizer. We made sure, that tests check
+both compute the same distances. In both, the template parameter `Q` is the
+heap of the base case only. The $D$ structure is not interchangeable.
 
 *Recursion and memory.* At most one call per level is active at any time.
 Each level therefore owns one preallocated $D$ and its scratch buffers, and
@@ -535,9 +483,16 @@ $L = 3$ levels ($k = 2$, $t = 7$), so this costs a few arrays of size $n$.
 created by BatchPrepend form a sequence $D_0$; blocks filled by Insert form
 a sequence $D_1$ ordered by their upper bounds, found by binary search. A
 block that grows beyond $M$ keys is split at its median, found with
-`nth_element`. Pull takes front blocks of both sequences until it has at
-least $M$ candidates and selects the $M$ smallest, again with
-`nth_element`, without sorting.
+`std::nth_element`. Pull takes front blocks from each sequence until that
+sequence alone has given at least $M$ keys, because the $M$ smallest keys
+may all come from one of them. It then selects the $M$ smallest, again with
+`std::nth_element`, without sorting. The paper finds medians with the
+deterministic linear-time selection of Blum et al. @blum1973, whereas
+`std::nth_element` is only required to be linear on average. GCC's standard
+library implements it as introselect @musser1997, which takes
+$O(M log M)$ time in the worst case. Our $D$ therefore meets the bounds of
+Lemma 3.3 only in expectation. We accept this, because deterministic
+selection has a much larger constant factor.
 
 *Ties.* The paper assumes that all path lengths are distinct. Taken
 literally, the algorithm can loop forever when they are not: a base case

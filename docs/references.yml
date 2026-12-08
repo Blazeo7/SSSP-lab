@@ -96,6 +96,35 @@ williams1964:
     volume: 7
     issue: 6
 
+blum1973:
+  type: article
+  title: Time Bounds for Selection
+  author:
+    - "Blum, Manuel"
+    - "Floyd, Robert W."
+    - "Pratt, Vaughan"
+    - "Rivest, Ronald L."
+    - "Tarjan, Robert E."
+  date: 1973
+  page-range: 448-461
+  parent:
+    type: periodical
+    title: Journal of Computer and System Sciences
+    volume: 7
+    issue: 4
+
+musser1997:
+  type: article
+  title: Introspective Sorting and Selection Algorithms
+  author: "Musser, David R."
+  date: 1997
+  page-range: 983-993
+  parent:
+    type: periodical
+    title: "Software: Practice and Experience"
+    volume: 27
+    issue: 8
+
 cormen2022:
   type: book
   title: Introduction to Algorithms
