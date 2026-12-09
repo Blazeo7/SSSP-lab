@@ -37,8 +37,9 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 **Benchmark**: compare (algorithm × queue) variants.
 
 - **Sweep**: either **Size** (N at a fixed average degree, any graph family) or **Density** (average degree at a fixed N, random graphs only), timed at **Steps** (slider, 1–20) values between *from* and *to*; Size spacing is **Geometric** (equal ratios) or **Even** (equal gaps). N is always the number of vertices and M the number of edges. Every parameter has a tooltip.
+- **Max weight**: the largest edge weight W (1 to 10⁹, typed in); weights are drawn uniformly from 1 to W. A small W gives many equal path lengths, which matters for Duan. The plan line repeats W.
 - **Graph toggles**: Integer/Float weights, Directed/Undirected edges, Reachable/Unreachable from vertex 0. Each shows its current value; click to switch.
-- **Variants**: pick algorithms (2 tiles) and heaps (3 tiles); every supported pair of the selection is timed. Weights are one 1–100 range slider and repetitions a 1–10 slider. **Sequential/Parallel** picks the timing mode: parallel splits the repetitions across CPU cores (`threads: 0`). It is faster but inflates timings unevenly, so results get a *parallel* chip, and the CSV export has a `threads` column. The Run button stays pinned at the bottom of the panel.
+- **Variants**: pick algorithms (2 tiles) and heaps (3 tiles); every supported pair of the selection is timed. Repetitions are a 1–10 slider. **Sequential/Parallel** picks the timing mode: parallel splits the repetitions across CPU cores (`threads: 0`). It is faster but inflates timings unevenly, so results get a *parallel* chip, and the CSV export has a `threads` column. The Run button stays pinned at the bottom of the panel.
 - Each step is its own `POST /api/benchmarks` request, so the plot fills in as results arrive and **Stop** cancels the remaining steps.
 - The chart shows the median, mean or minimum as ms, ns per edge (M), or ns per (M + N log₂ N). If the last of these stays flat, the O(M + N log N) bound explains the growth. The legend shows each variant's fitted log–log slope.
 - The verdict card compares the variants at the largest common point. It flags overlapping min–max ranges and distance mismatches against the reference variant.
@@ -65,7 +66,7 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 }
 ```
 
-Only `format` and `version` are required; a missing field keeps the form's current value. Both sweeps are stored, and `sweep` picks the one that runs. Values must lie within the form's ranges (steps 1–20, weights 1–100, repetitions 1–10). `measure` is `time`, `perEdge` or `normalized`; `statistic` is `median`, `mean` or `min`.
+Only `format` and `version` are required; a missing field keeps the form's current value. Both sweeps are stored, and `sweep` picks the one that runs. Values must lie within the form's ranges (steps 1–20, `maxWeight` 1–10⁹, repetitions 1–10). The form always uses `minWeight` 1; a file with another minimum imports with a warning. `measure` is `time`, `perEdge` or `normalized`; `statistic` is `median`, `mean` or `min`.
 
 ## Code
 

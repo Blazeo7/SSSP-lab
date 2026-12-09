@@ -7,7 +7,7 @@ export const PARAMETERS_VERSION = 1;
 
 // Bounds of the form controls (index.html); an imported value outside them is rejected.
 const STEPS = { min: 1, max: 20 };
-const WEIGHT = { min: 1, max: 100 };
+const WEIGHT = { min: 1, max: 1e9 };
 const REPETITIONS = { min: 1, max: 10 };
 const NAME_MAX_LENGTH = 80;
 
@@ -91,6 +91,7 @@ export function parseParameters(text) {
       integerWeights: check(graph.integerWeights, 'graph.integerWeights', bool, 'true or false'),
       directed: check(graph.directed, 'graph.directed', bool, 'true or false'),
       connected: check(graph.connected, 'graph.connected', bool, 'true or false'),
+      // The form fixes the minimum at 1; older files may carry another one, which is skipped.
       minWeight: check(graph.minWeight, 'graph.minWeight', integer(WEIGHT.min, WEIGHT.max), `an integer from ${WEIGHT.min} to ${WEIGHT.max}`),
       maxWeight: check(graph.maxWeight, 'graph.maxWeight', integer(WEIGHT.min, WEIGHT.max), `an integer from ${WEIGHT.min} to ${WEIGHT.max}`),
       seed: check(graph.seed, 'graph.seed', integer(0), 'a non-negative integer'),
@@ -107,10 +108,6 @@ export function parseParameters(text) {
     },
   };
 
-  const { minWeight, maxWeight } = result.graph;
-  if (minWeight !== undefined && maxWeight !== undefined && minWeight > maxWeight) {
-    errors.push('graph.minWeight must not exceed graph.maxWeight.');
-  }
   if (errors.length) throw new Error(errors.join(' '));
   return result;
 }
