@@ -456,8 +456,7 @@ and all its exported files use this name. The measurements can be saved as
 CSV or JSON. The JSON file also contains the parameters, so it can be
 loaded as well. The chart can be saved as SVG or PNG, at a fixed size and in
 the current colour theme. All benchmark figures in @sec:experiments are
-such exported charts, and their parameter files are in
-`experiments/benchmarks/`.
+such exported charts.
 
 #figure(
   image("screenshots/benchmark-light.png", width: 100%),
@@ -489,15 +488,12 @@ response bodies are JSON.
 
 Two programs produced the measurements. The size and density experiments
 (@sec:e-queues to @sec:e-density) ran in the Benchmark view of the
-application (@sec:guide). Each run has a parameter file in
-`experiments/benchmarks/` (`<name>.params.json`). The measurements and the
-chart of the run are in the same folder (`<name>.csv`, `<name>.json`,
-`<name>.svg`), and the figures in this section are these charts. To repeat
-a run, load its parameter file into the application. The parameter
-experiment in @sec:e-params needs Duan et al.'s $k$ and $t$, which the
-benchmark API does not offer. So it ran in a small program that uses the
-same code (`src/tools/experiments/`). Its results are in
-`experiments/data/`.
+application (@sec:guide). We saved the parameter file, the measurements
+and the chart of each run, and the figures in this section are these
+charts. To repeat a run, load its parameter file into the application. The
+parameter experiment in @sec:e-params needs Duan et al.'s $k$ and $t$,
+which the benchmark API does not offer. So it ran in a small program that
+uses the same code.
 
 Unless marked †, all measurements ran on one laptop with an Intel Core
 i7-11370H (4 cores, 8 threads, up to 4.8 GHz, 12 MB L3 cache) under Linux.
@@ -506,7 +502,7 @@ the sequential mode of the backend: one worker thread, pinned to its own
 physical core. This core is not the core of CPU 0, which handles most
 interrupts. Each variant first does one warm-up run, which is not measured
 and also allocates all buffers. Then it does ten measured runs (five in
-`src/tools/experiments/`), and we report the median. We do not measure graph
+the parameter experiment), and we report the median. We do not measure graph
 generation or the HTTP and JSON handling. The distances of every variant
 are compared with the distances of the first variant. They were the same in
 all runs.
@@ -600,21 +596,21 @@ per call. So in the charts, the three Duan lines lie on top of each other.
   image("benchmarks/scaling-random-int.svg", width: 100%),
   placement: top,
   scope: "parent",
-  caption: [Median running time on random graphs with integer weights, logarithmic $x$-axis, measured on the second machine (AMD Ryzen). Exported from the Benchmark view; parameters, measurements and chart in `experiments/benchmarks/scaling-random-int.*`.],
+  caption: [Median running time on random graphs with integer weights, logarithmic $x$-axis, measured on the second machine (AMD Ryzen). Exported from the Benchmark view.],
 ) <fig:scaling-random-int>
 
 #figure(
   image("benchmarks/scaling-random-float.svg", width: 100%),
   placement: top,
   scope: "parent",
-  caption: [Median running time on random graphs with real weights. Exported from the Benchmark view; parameters, measurements and chart in `experiments/benchmarks/scaling-random-float.*`.],
+  caption: [Median running time on random graphs with real weights. Exported from the Benchmark view.],
 ) <fig:scaling-random-float>
 
 #figure(
   image("benchmarks/scaling-grid.svg", width: 100%),
   placement: top,
   scope: "parent",
-  caption: [Median running time on grids with integer weights. Exported from the Benchmark view; parameters, measurements and chart in `experiments/benchmarks/scaling-grid.*`.],
+  caption: [Median running time on grids with integer weights. Exported from the Benchmark view.],
 ) <fig:scaling-grid>
 
 #figure(
@@ -686,7 +682,7 @@ and the heap is the part that Duan et al. replace.
   image("benchmarks/density-random-float.svg", width: 100%),
   placement: top,
   scope: "parent",
-  caption: [Median running time on random graphs with $10^5$ vertices and real weights, by average degree. Exported from the Benchmark view; parameters, measurements and chart in `experiments/benchmarks/density-random-float.*`.],
+  caption: [Median running time on random graphs with $10^5$ vertices and real weights, by average degree. Exported from the Benchmark view.],
 ) <fig:density>
 
 #figure(
@@ -909,7 +905,7 @@ Duan / Dijkstra moved by 17--25 percentage points in favour of Duan et
 al.'s algorithm. So the hardware matters as much as the implementation. We
 used only generated graphs, and real road networks are more similar to our
 grids than to our random graphs. Each configuration ran ten times (five in
-`src/tools/experiments/`) with one seed. Finally, Dijkstra's algorithm has
+the parameter experiment) with one seed. Finally, Dijkstra's algorithm has
 sixty years of engineering behind it, while our implementation of Duan et
 al.'s algorithm took a few weeks. A better implementation may close part of
 the gap, but the repeated edge visits are part of the algorithm itself.
@@ -951,7 +947,7 @@ cpp-httplib, nlohmann/json and GoogleTest, and Cytoscape.js is included in
 the frontend. We used Valgrind, Typst, Nix and process-compose only as
 tools.
 
-To make the build reproducible, the repository also contains a Nix flake.
+To make the build reproducible, the project also contains a Nix flake.
 Its lock file pins all packages, including the compiler, CMake and Boost.
 The flake downloads the same versions of cpp-httplib, nlohmann/json and
 GoogleTest and checks them by hash, so the build does not depend on what is
@@ -983,7 +979,4 @@ and `nix develop` opens a shell with all build dependencies.
 The algorithms follow the descriptions in the cited papers
 @dijkstra1959 @duan2025 and in the textbook @cormen2022. We did not use any
 existing implementation of Duan et al.'s algorithm. All graphs in the
-experiments come from our own generator with fixed seeds. The parameter
-files, results and charts of the application's benchmarks are in
-`experiments/benchmarks/`, and the results of `src/tools/experiments/` are
-in `experiments/data/`.
+experiments come from our own generator with fixed seeds.
