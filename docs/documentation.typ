@@ -39,36 +39,14 @@
 
 = Introduction
 
-Finding the shortest paths from one source vertex to all other vertices is
-one of the oldest problems in algorithms. Routing, network analysis and many
-other graph algorithms depend on it. For directed graphs with non-negative
-real weights, Dijkstra's algorithm @dijkstra1959 with a Fibonacci heap
-@fredman1987 runs in $O(m + n log n)$ time. For almost forty years, people
-believed that this was the best possible bound. The reason was that
-Dijkstra's algorithm visits the vertices in sorted order, and sorting needs
-$Omega(n log n)$ comparisons.
-
-In 2025, Duan et al. @duan2025 showed that this is not true for sparse
-graphs. Their deterministic algorithm solves the problem in
-$O(m log^(2 slash 3) n)$ time in the comparison–addition model. It does this
-by never fully sorting the vertices. The paper won the best paper award at
-STOC 2025.
-
-Our task is to test this improvement with experiments. We compare Duan et
-al.'s algorithm with Dijkstra's algorithm on three priority queues: our own
-binary heap, which we made as fast as we could, and the binary and Fibonacci
-heaps from the Boost.Heap library @boost-heap. Then we check critically
-whether the theoretical speedup appears in practice.
-
-Our contributions are:
-+ implementations of Dijkstra's algorithm with three interchangeable
-  priority queues, and of Duan et al.'s algorithm in two versions: a fast
-  one for measurements and a readable one that records every step;
-+ a web application that shows both algorithms step by step and runs
-  benchmarks;
-+ experiments on generated graphs with up to $3 dot 10^6$ vertices. We also
-  describe the optimizations that the new algorithm needed and explain why
-  it is still slower.
+In 2025, Duan et al. @duan2025 published a deterministic algorithm for
+single-source shortest paths on directed graphs with non-negative real
+weights. It runs in $O(m log^(2 slash 3) n)$ time, which is asymptotically
+faster than Dijkstra's algorithm @dijkstra1959 on sparse graphs. The
+purpose of this document is to test whether this improvement shows in
+practice. We implemented both algorithms, ran Dijkstra's algorithm on our
+own binary heap and on the binary and Fibonacci heaps of Boost.Heap
+@boost-heap, and compared them on generated graphs.
 
 @sec:sssp defines the problem, @sec:classic describes the classic algorithms
 and @sec:barrier explains the sorting barrier. @sec:duan describes Duan et
