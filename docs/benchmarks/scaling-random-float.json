@@ -42,7 +42,7 @@
       "statistic": "median",
       "measure": "time",
       "xLog": true,
-      "yLog": true
+      "yLog": false
     }
   },
   "settings": {
