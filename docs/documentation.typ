@@ -44,31 +44,6 @@
       location: [Brno, Czech Republic],
     ),
   ),
-  abstract: [
-    Duan et al. recently published the first algorithm for single-source
-    shortest paths on directed graphs with real weights that is
-    asymptotically faster than Dijkstra's algorithm on sparse graphs. It
-    breaks the so-called sorting barrier, which stood for decades. We
-    implemented it, together with Dijkstra's algorithm on three priority
-    queues (our own binary heap and the Boost binary and Fibonacci heaps).
-    We compared them on generated graphs with up to $3 dot 10^6$ vertices.
-    With the parameters from the paper, the new algorithm is 15--27 % slower
-    than Dijkstra's algorithm with our heap on sparse random graphs, and up
-    to twice as slow on grids. On a second machine with a larger cache, it
-    was up to 9 % faster on mid-sized random graphs, but still 19 % slower
-    at $3 dot 10^6$ vertices. The expected gain is a factor of
-    $log^(1 slash 3) n < 3$. Repeated relaxations that miss the cache cost
-    more than this gain. However, with a less deep recursion than the paper
-    uses, the new algorithm beat Dijkstra by up to 18 % on large random
-    graphs.
-  ],
-  index-terms: (
-    "single-source shortest paths",
-    "Dijkstra's algorithm",
-    "priority queues",
-    "sorting barrier",
-    "experimental algorithmics",
-  ),
   bibliography: bibliography("references.yml"),
   figure-supplement: [Fig.],
 )
