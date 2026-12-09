@@ -1,15 +1,6 @@
 #import "@preview/charged-ieee:0.1.3": ieee
 #import "@preview/lovelace:0.3.1": pseudocode-list
 
-// OUTLINE. Every bullet list below is a plan of what the section will say;
-// replace it with prose as the section gets written.
-#let outline-note(body) = block(
-  width: 100%,
-  inset: 6pt,
-  stroke: (left: 2pt + red),
-  text(fill: luma(90), body),
-)
-
 // Padded, captioned container for code and terminal listings so they stand
 // out from the surrounding text.
 #let listing(code, caption) = figure(
@@ -43,11 +34,6 @@
     ),
   ),
   abstract: [
-    #outline-note[
-      - One paragraph: task, what we implemented (Dijkstra with three queues,
-        Duan et al.), how we measured, the main result (speedup or not, by how
-        much, on which graphs) and the main reason.
-    ]
     Duan et al. recently gave the first algorithm for single-source
     shortest paths on directed graphs with real weights that is
     asymptotically faster than Dijkstra's algorithm on sparse graphs,
@@ -76,18 +62,6 @@
 )
 
 = Introduction
-#outline-note[
-  - The assignment: verify the recent improvement of Dijkstra's time bound
-    @duan2025 and compare it with our own binary heap and library heaps
-    (Boost binary and Fibonacci heap @boost-heap); evaluate the speedup
-    critically.
-  - Why it matters: $O(m + n log n)$ @fredman1987 stood since 1987 and was
-    long seen as optimal for directed real-weighted graphs.
-  - Our contributions: implementation of both algorithms and four queue
-    variants, an interactive step-by-step visualizer, a benchmark harness,
-    and the experimental evaluation.
-  - Structure of the paper.
-]
 
 Computing shortest paths from one source vertex to all others is one of the
 oldest problems in algorithmics and a building block of routing, network
@@ -220,10 +194,6 @@ Fibonacci heap only helps asymptotically when $m$ is much larger than $n$ ($m
 >> n$).
 
 == Priority Queues in Practice
-#outline-note[
-  - Asymptotics vs. constants: Fibonacci heaps lose to simple heaps in
-    practice (pointer chasing, poor locality) @larkin2014 @chen2007.
-]
 
 Asymptotic bounds hide constant factors, and for priority queues these
 factors are large. A binary heap stored implicitly in an array touches
@@ -468,18 +438,6 @@ exists and is tight, and following the predecessors leads back to the
 source.
 
 = User Guide <sec:guide>
-#outline-note[
-  - Build and run (CMake, Boost.Heap dependency, Linux only); starting the
-    backend and serving the frontend.
-  - Visualize mode: choosing graph, algorithm, queue; playback controls;
-    what the canvas and HUD show for Dijkstra and for Duan's call stack.
-    Screenshot `docs/screenshots/visualize-light.png`.
-  - Benchmark mode: sweep settings, progress, stop, chart.
-    Screenshot `docs/screenshots/benchmark-light.png`.
-  - Parameter files (export/import) and the result and chart exports that
-    the experiments use.
-  - REST API in brief (endpoint table).
-]
 
 *Build and run.* The backend needs Linux, a C++20 compiler, CMake and the
 header-only Boost.Heap library; CMake downloads the remaining dependencies
@@ -563,14 +521,6 @@ JSON.
 
 = Experiments <sec:experiments>
 == Methodology
-#outline-note[
-  - Machine, compiler, flags; CPU pinning; warm-up run; repetitions;
-    median; noise level (±3–5 %) and how we compare via ratios measured in
-    the same run.
-  - Data: all graphs are generated from seeds, so the source data are the
-    generator parameters (listed per experiment) and the raw result files
-    shipped with the project.
-]
 
 Two programs produced the measurements. The size and density experiments
 (@sec:e-queues to @sec:e-density) ran in the application's Benchmark view
@@ -583,7 +533,7 @@ file into the application repeats the run. The parameter sweep in
 not expose, so it ran in a small program that links the same code
 (`tools/experiments/`); its results are in `docs/data/`.
 
-All measurements ran on one laptop with an Intel Core i7-11370H
+Unless marked †, all measurements ran on one laptop with an Intel Core i7-11370H
 (4 cores, 8 threads, up to 4.8 GHz, 12 MB L3 cache) under Linux, with the
 backend compiled by GCC 16 in a Release build (`-O3`). Benchmarks run in the
 backend's sequential mode: a single worker thread pinned to its own
@@ -661,11 +611,6 @@ for $n >= 1000$), but it does not win there either @larkin2014.
 ) <tab:queues>
 
 == Experiment 2: Dijkstra vs. Duan et al. by Graph Size
-#outline-note[
-  - Running time vs. $n$ for sparse random and grid graphs, normalized by
-    $m log n$ and $m log^(2 slash 3) n$ to make the asymptotic trend
-    visible.
-]
 
 @fig:scaling-random-int to @fig:scaling-grid show all six variants on
 graphs from $10^4$ to $3 dot 10^6$ vertices, and @tab:scaling compares
@@ -751,10 +696,6 @@ dominated by memory accesses, not by the comparisons that the analysis
 counts.
 
 == Experiment 3: Graph Families and Density <sec:e-density>
-#outline-note[
-  - Sparse vs. dense; integer weights (many ties) vs. float weights;
-    grid. Where Duan is closest to Dijkstra and why.
-]
 
 The new algorithm is asymptotically better only on sparse graphs, so we
 varied the average degree of random graphs with $10^5$ vertices and real
@@ -765,7 +706,9 @@ degree 32 and 64, and $2.2$ to $3.3$ times as slow on complete graphs with
 the density grows, because more edges are scanned per extracted vertex and
 most relaxations fail without touching the heap. Duan et al. scan edges
 repeatedly in the Bellman–Ford rounds, so their cost per edge falls much
-less.
+less. They come closest on the sparsest graphs (4 % at degree 2), where
+Dijkstra spends the largest share of its time in the heap, which is the
+part that Duan et al. replace.
 
 #figure(
   image("benchmarks/density-random-float.svg", width: 100%),
@@ -805,9 +748,6 @@ its heap fits in the cache and is cheap. This takes away exactly what Duan
 et al. save: the cost of a large frontier.
 
 == Experiment 4: Parameters $k$ and $t$ <sec:e-params>
-#outline-note[
-  - Sensitivity to $k$, $t$ around the paper's defaults.
-]
 
 The analysis fixes $k = floor(log^(1 slash 3) n)$ and
 $t = floor(log^(2 slash 3) n)$, which gives $k = 2$, $t = 7$ for
@@ -877,13 +817,6 @@ the cause in detail.
 // TODO profile the L = 2 configuration (cache misses, edge visits).
 
 == Experiment 5: Where the Time Goes <sec:time>
-#outline-note[
-  - Operation counters (relaxations, comparisons, queue operations) vs.
-    the theoretical bounds; phase timings (FindPivots, base case, $D$);
-    cache misses.
-  - Optimization steps and their effect (table from
-    `docs/speed_progress.md`).
-]
 
 Our first working version of Duan et al. was twice as slow as Dijkstra.
 @tab:progress summarizes the optimizations that brought it to within
@@ -943,17 +876,16 @@ completed sets (including inserts into $D$), 55 ms to Pull and 4 ms to the
 base case. The part that the theory improves, ordering the frontier, is the
 smallest one.
 
+The counters agree with the analysis where it makes claims. Only 0.1–8 %
+of the sources become pivots, so $D$ handles far fewer than $n$ vertices,
+and after the tie fix a split moves 1.2 entries per insert, within the
+amortized $O(1)$ of Lemma 3.3. What the analysis does not count is the
+cost of each operation: Dijkstra's heap needs about $log_2 n approx 20$
+comparisons per operation, but on data already in the cache, while every
+additional edge visit of Duan et al. may touch a cold vertex. We did not
+count comparisons directly.
+
 = Discussion <sec:discussion>
-#outline-note[
-  - Critical evaluation: is the theoretical speedup observable? At
-    realistic $n$, $log^(1 slash 3) n$ is a small factor that the
-    constants (recursion, Bellman–Ford rounds, $D$ bookkeeping) absorb.
-  - Dijkstra on sparse graphs is bounded by memory access, not by
-    comparisons, so saving comparisons does not save time.
-  - The constant-degree assumption and ties in practice.
-  - Threats to validity: one machine, generated graphs only, implementation
-    effort unequal between a 60-year-old algorithm and a new one.
-]
 
 *Is the speedup real?* Asymptotically, yes; the result is a proof. In our
 experiments, with the paper's parameters, mostly no: on the Intel laptop,
@@ -1008,9 +940,6 @@ implementation may close part of the gap, but the repeated edge visits are
 part of the algorithm itself.
 
 = Conclusion
-#outline-note[
-  - Answer to the assignment in two or three sentences, plus future work.
-]
 
 We implemented Dijkstra's algorithm with three priority queues and the
 recent algorithm of Duan et al., which breaks the sorting barrier for
@@ -1031,19 +960,25 @@ networks and on a machine with a different cache hierarchy, and try a
 $D$ whose block sequence does not degrade for small batches.
 
 = Use of AI Tools
-#outline-note[
-  - As required by the VUT rules on AI use @vut-ai: which tools (Claude
-    Code), for which parts (code, tests, frontend, text), and how we
-    checked their output. Spell-checking is exempt.
-]
+
+In line with the rules of Brno University of Technology on the use of AI
+@vut-ai, we declare that we used Claude Code (Anthropic), an AI coding
+assistant, throughout the project: for parts of the backend and its tests,
+most of the frontend, the benchmark and measurement tools, the architecture
+diagram, and drafts of parts of this text. Commits it co-wrote carry it as
+co-author in the repository history. We reviewed every change. Code had to
+pass the unit tests, and every benchmark compares the distances of all
+variants. Each performance claim was measured with the scripts in `tools/`,
+and the numbers in this text were checked against the result files in
+`docs/benchmarks/` and `docs/data/`. The design decisions, the choice of
+experiments and the conclusions are our own.
 
 = Sources and Libraries
-#outline-note[
-  - Every third-party library, tool and template with its licence and
-    what we used it for: Boost.Heap, cpp-httplib, nlohmann/json,
-    GoogleTest, Cytoscape.js, Typst template charged-ieee
-    @charged-ieee.
-]
+
+@tab:libs lists all third-party software. We use every library unmodified:
+Boost.Heap is installed on the system, CMake downloads cpp-httplib,
+nlohmann/json and GoogleTest, and Cytoscape.js is bundled with the
+frontend. Valgrind and Typst were only used as tools.
 
 #figure(
   table(
@@ -1056,6 +991,10 @@ $D$ whose block sequence does not degrade for small batches.
     [GoogleTest 1.14 @googletest], [BSD-3-Clause], [unit tests],
     [Cytoscape.js 3.30 @cytoscape2016], [MIT], [graph drawing in the UI],
     [charged-ieee @charged-ieee], [MIT-0], [template of this paper],
+    [lovelace 0.3.1], [MIT], [pseudo-code in this paper],
+    [Typst 0.14], [Apache-2.0], [typesetting this paper],
+    [Valgrind (callgrind)], [GPL-2.0], [cache simulation (@tab:callgrind)],
+    [JetBrains Mono, IBM Plex Sans], [OFL-1.1], [fonts of the UI],
   ),
   caption: [Third-party software],
 ) <tab:libs>
