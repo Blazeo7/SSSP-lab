@@ -18,7 +18,7 @@ const FAMILY_META = {
   complete: { icon: 'complete', name: 'Complete' },
 };
 
-const LIMITS = { maxVertices: 5_000_000, maxEdges: 30_000_000, maxPoints: 20, maxRepetitions: 50 };
+const LIMITS = { maxVertices: 5_000_000, maxEdges: 30_000_000, maxPoints: 20, maxRepetitions: 50, maxWeight: 1e9 };
 // Exported charts have a fixed size, so the files don't depend on the window.
 const EXPORT_CHART_WIDTH = 960;
 
@@ -295,9 +295,10 @@ export class Benchmark {
       errors.push(`The largest graph would have about ${compact.format(largest.m)} edges; the backend limit is ${compact.format(LIMITS.maxEdges)}.`);
     }
 
-    const minWeight = value('#bench-min');
-    const maxWeight = value('#bench-max');
-    if (!(minWeight >= 0 && maxWeight >= minWeight)) errors.push('Weights need 0 ≤ min ≤ max.');
+    const maxWeight = value('#bench-weight');
+    if (!(maxWeight >= 1 && maxWeight <= LIMITS.maxWeight)) {
+      errors.push(`The max weight must be 1 to ${compact.format(LIMITS.maxWeight)}.`);
+    }
     const repetitions = value('#bench-reps');
     if (!(Number.isInteger(repetitions) && repetitions >= 1 && repetitions <= LIMITS.maxRepetitions)) {
       errors.push(`Repetitions must be 1 to ${LIMITS.maxRepetitions}.`);
@@ -322,7 +323,7 @@ export class Benchmark {
         type,
         directed,
         connected,
-        minWeight,
+        minWeight: 1,
         maxWeight,
         integerWeights: $('#bench-integer').checked,
         seed: value('#bench-seed') || 0,
@@ -347,7 +348,7 @@ export class Benchmark {
       const runs = plan.points.length * plan.variants.length * (plan.repetitions + 1);
       summary.innerHTML =
         `<span class="plan-xs">${plan.sweep === 'size' ? 'N' : 'deg'} = ${xs}</span>` +
-        `<span>max N ${compact.format(plan.largest.n)}, M ${compact.format(plan.largest.m)}</span>` +
+        `<span>max N ${compact.format(plan.largest.n)}, M ${compact.format(plan.largest.m)}, W ${compact.format(plan.graph.maxWeight)}</span>` +
         `<span>${full.format(runs)} runs</span>`;
     }
     this.$('#bench-run').disabled = plan.errors.length > 0 || Boolean(this.controller);
@@ -729,8 +730,8 @@ export class Benchmark {
         integerWeights: $('#bench-integer').checked,
         directed: $('#bench-directed').checked,
         connected: $('#bench-connected').checked,
-        minWeight: value('#bench-min'),
-        maxWeight: value('#bench-max'),
+        minWeight: 1,
+        maxWeight: value('#bench-weight'),
         seed: value('#bench-seed') || 0,
       },
       algorithms: inTileOrder(this.algorithmTiles, this.selectedAlgorithms),
@@ -798,9 +799,10 @@ export class Benchmark {
     setChecked('#bench-integer', p.graph.integerWeights);
     setChecked('#bench-directed', p.graph.directed);
     setChecked('#bench-connected', p.graph.connected);
-    // Set the maximum first, so the two weight handles never cross on the way.
-    setValue('#bench-max', p.graph.maxWeight);
-    setValue('#bench-min', p.graph.minWeight);
+    setValue('#bench-weight', p.graph.maxWeight);
+    if (p.graph.minWeight !== undefined && p.graph.minWeight !== 1) {
+      skipped.push(`minimum weight ${p.graph.minWeight} (weights now start at 1)`);
+    }
     setValue('#bench-seed', p.graph.seed);
 
     // Before the catalog arrives every id is kept; setCatalog then drops the unknown ones.

@@ -221,13 +221,7 @@
               <div id="bench-type-field">
                 <div class="tiles tiles-3" id="bench-types" role="radiogroup" aria-label="Graph family"></div>
               </div>
-              <div class="field field-wide" title="Edge weights are drawn uniformly from this range">
-                <span class="label">Weight <output class="range-out" id="bench-w-out">1 – 100</output></span>
-                <div class="range2">
-                  <input type="range" id="bench-min" min="1" max="100" value="1" aria-label="Minimum weight">
-                  <input type="range" id="bench-max" min="1" max="100" value="100" aria-label="Maximum weight">
-                </div>
-              </div>
+              <label class="field" title="Largest edge weight W: weights are drawn uniformly from 1 to W. More weights mean fewer equal path lengths"><span class="label">Max weight</span><input id="bench-weight" type="number" min="1" max="1000000000" value="100"></label>
               <div class="tiles tiles-3">
                 <label class="tile swap" title="Weights: whole numbers or reals. Click to switch"><input type="checkbox" id="bench-integer" checked><span class="swap-on" data-icon="hash"><span class="tile-name">Integer</span></span><span class="swap-off" data-icon="wave"><span class="tile-name">Float</span></span><span class="tile-sub">weights</span><span class="swap-badge" data-icon="swap"></span></label>
                 <label class="tile swap" title="Edges: one-way or two-way. Click to switch"><input type="checkbox" id="bench-directed" checked><span class="swap-on" data-icon="directed"><span class="tile-name">Directed</span></span><span class="swap-off" data-icon="undirected"><span class="tile-name">Undirected</span></span><span class="tile-sub">edges</span><span class="swap-badge" data-icon="swap"></span></label>
