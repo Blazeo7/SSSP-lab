@@ -938,9 +938,10 @@ the whole project. We used it for parts of the backend and its tests, most of
 the frontend, the benchmark and measurement tools, the architecture diagram,
 and drafts of parts of this text. We reviewed every change. All code had to
 pass the unit tests, and every benchmark compares the distances of all
-variants. We hand measured each performance claim with the checked the numbers
-in this text against the result. The design decisions, the choice of
-experiments, optimizations, research and the conclusions are our own.
+variants. We measured each performance claim ourselves and checked the
+numbers in this text against the result files. The design decisions, the
+choice of experiments, optimizations, research and the conclusions are our
+own.
 
 = Sources and Libraries
 
