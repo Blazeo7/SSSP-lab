@@ -671,37 +671,31 @@ times all six variants: Dijkstra's algorithm and Duan et al.'s algorithm,
 each with our binary heap and the two Boost heaps.
 
 == Experiment 1: Priority Queues for Dijkstra <sec:e-queues>
-#outline-note[
-  - Custom binary heap vs. Boost binary vs. Boost Fibonacci across graph
-    sizes and densities. Expected vs. observed ranking @larkin2014.
-]
 
-@tab:queues lists Dijkstra's running time with the Boost heaps relative to
-our heap. Our heap is the fastest in every configuration. From $10^5$
-vertices on, the Fibonacci heap is about twice as slow on sparse graphs
-(factor $1.7$--$2.5$), and the Boost binary heap is $1.4$ to $3.4$ times
-slower on random graphs. Only on grids does the Boost binary heap come
-within 11 % of ours.
+Our heap is the fastest in every configuration (@tab:queues). From $10^5$
+vertices on, the Boost Fibonacci heap is $1.7$--$2.5$ times slower on sparse
+graphs and the Boost binary heap $1.4$--$3.4$ times slower on random graphs;
+only on grids does the Boost binary heap come within 11 % of ours.
 
-The asymptotics do not explain this ranking: both binary heaps do the same
-$O(log n)$ work per operation. What differs is the handle through which an
-element is reached. Our heap uses the vertex id, an integer: the heap array
-holds (vertex, key) pairs, and a vertex-indexed array holds each vertex's
-slot. A comparison reads two keys from one array, and decrease-key needs one
-array lookup. Boost's mutable heaps hand out pointers instead. The binary
-heap keeps its elements in a separately allocated list, and its array holds
-iterators into it; the Fibonacci heap is a tree of separately allocated
-nodes. Every comparison and every decrease-key follows a pointer to a node
-that may be anywhere in memory.
+Both binary heaps do the same $O(log n)$ work, so the gap comes from memory
+access. Our heap uses the vertex id, an integer, as the handle. The keys sit
+inline in one array of 16-byte entries, so the two children of a slot share
+a cache line, and the top levels of the heap stay in the cache. Decrease-key
+finds its slot with one lookup in a vertex-indexed array. Boost's mutable
+heaps use pointers as handles instead. The binary heap keeps its elements in
+separately allocated list nodes, and its array holds only iterators to them,
+so every comparison during a sift dereferences two pointers into the heap
+memory. The Fibonacci heap is a tree of such nodes. Each push also allocates
+a node, which our heap avoids.
 
-How much this costs depends on the frontier. On a large random graph the
-frontier is a large fraction of $n$, its nodes do not fit in the cache, and
-each pointer is a likely cache miss; there the Boost binary heap even falls
-behind the Fibonacci heap. On a grid the frontier holds only about
-$sqrt(n)$ vertices, its nodes stay in the cache, and the indirection is
-almost free. The Fibonacci heap's $O(1)$ decrease-key comes closest to
-paying off on complete graphs ($m = n^2$, factor $1.10$--$1.28$ for
-$n >= 1000$), but it does not win there either @larkin2014.
+The cost of this indirection depends on the size of the frontier. On a large
+random graph the frontier is a large fraction of $n$, the nodes do not fit
+in the cache, and every dereference is a likely cache miss; there the Boost
+binary heap is even slower than the Fibonacci heap. On a grid the frontier
+has only about $sqrt(n)$ vertices, the nodes stay in the cache, and the
+indirection is nearly free. The Fibonacci heap's $O(1)$ decrease-key comes
+closest to paying off on complete graphs ($m = n^2$, factor $1.10$--$1.28$
+for $n >= 1000$), but it does not win there either @larkin2014.
 
 #figure(
   table(
