@@ -8,7 +8,8 @@ GAL school project that checks a recent claim of beating Dijkstra's time bound.
 
 ## Run
 
-Needs CMake, a C++20 compiler, Boost.Heap (header-only, system install) and Python 3.
+Needs Linux (the backend pins benchmark threads with Linux APIs), CMake, a C++20 compiler,
+Boost.Heap (header-only, system install) and Python 3. The UI runs in any modern browser.
 GoogleTest, cpp-httplib and nlohmann/json are fetched on the first configure.
 
 ```sh
