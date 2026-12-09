@@ -614,6 +614,7 @@ input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border-radius
 
 .table-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 12px; }
 .table-head .run-actions .btn { flex: none; padding: 7px 10px; }
+.chart-export .btn { flex: none; padding: 7px 10px; }
 .table-scroll { overflow-x: auto; }
 table.data { border-collapse: collapse; width: 100%; font: 500 13px/1 var(--mono); }
 table.data th, table.data td { padding: 9px 12px; text-align: left; white-space: nowrap; }

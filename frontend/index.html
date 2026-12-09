@@ -251,6 +251,10 @@
             </section>
 
             <div class="block run-block">
+              <label class="field" title="Name of this benchmark: exported files are named after it"><span class="label">Name</span>
+                <span class="inline"><input id="bench-name" type="text" placeholder="benchmark" maxlength="80" spellcheck="false"><button type="button" class="icon-btn" id="params-import" title="Import parameters (JSON)" aria-label="Import parameters" data-icon="upload"></button><button type="button" class="icon-btn" id="params-export" title="Export parameters (JSON)" aria-label="Export parameters" data-icon="download"></button></span>
+              </label>
+              <input type="file" id="params-file" accept=".json,application/json" hidden>
               <p class="plan" id="bench-plan" aria-live="polite"></p>
               <div class="run-actions">
                 <button type="submit" class="btn primary" id="bench-run" data-icon="run"><span>Run</span></button>
@@ -283,6 +287,10 @@
                 </div>
                 <label class="chip-toggle"><input type="checkbox" id="chart-xlog" autocomplete="off" checked><span>log x</span></label>
                 <label class="chip-toggle"><input type="checkbox" id="chart-ylog" autocomplete="off"><span>log y</span></label>
+                <div class="run-actions chart-export">
+                  <button type="button" class="btn" id="export-svg" title="Download the chart as SVG" data-icon="download" disabled><span>SVG</span></button>
+                  <button type="button" class="btn" id="export-png" title="Download the chart as PNG" data-icon="download" disabled><span>PNG</span></button>
+                </div>
               </div>
             </div>
             <ul class="chart-legend" id="chart-legend"></ul>

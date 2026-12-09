@@ -43,7 +43,29 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 - The chart shows the median, mean or minimum as ms, ns per edge (M), or ns per (M + N log₂ N). If the last of these stays flat, the O(M + N log N) bound explains the growth. The legend shows each variant's fitted log–log slope.
 - The verdict card compares the variants at the largest common point. It flags overlapping min–max ranges and distance mismatches against the reference variant.
 - **Measurements table**: one shaded headline per graph (N, M and deg, each with a tooltip), then one row per variant, named algorithm + heap (e.g. *Dijkstra Binary*), in alternating shades.
-- Results can be downloaded as CSV or JSON.
+- **Parameters**: the **Name** field names the run, and every exported file is named after it. The two buttons next to it import and export a parameter file (`<name>.params.json`) with every setting of the form, chart options included (format below). A results JSON contains the same parameters, so importing it repeats its run. Ids the backend catalog doesn't know (a removed heap, say) are skipped with a warning; an invalid file changes nothing and shows what is wrong.
+- **Exports**: results as CSV or JSON (`<name>.csv`, `<name>.json`), and the chart as SVG or PNG (`<name>.svg`, `<name>.png`). The chart file is drawn 960 px wide in the current theme with its styles inlined, so it needs no stylesheet; with more than four variants it gets a legend below the plot. The PNG is rendered at 2× and uses system fonts.
+
+### Parameter files
+
+```json
+{
+  "format": "sssp-benchmark-parameters",
+  "version": 1,
+  "name": "scaling-random-int",
+  "sweep": "size",
+  "size": { "from": 10000, "to": 3000000, "steps": 6, "spacing": "log", "averageDegree": 4 },
+  "density": { "vertexCount": 100000, "from": 2, "to": 64, "steps": 8 },
+  "graph": { "type": "random", "integerWeights": true, "directed": true, "connected": true, "minWeight": 1, "maxWeight": 100, "seed": 42 },
+  "algorithms": ["dijkstra", "duan"],
+  "queues": ["binary_heap", "fibonacci_heap", "custom_binary_heap"],
+  "repetitions": 5,
+  "timing": "sequential",
+  "chart": { "statistic": "median", "measure": "time", "xLog": true, "yLog": true }
+}
+```
+
+Only `format` and `version` are required; a missing field keeps the form's current value. Both sweeps are stored, and `sweep` picks the one that runs. Values must lie within the form's ranges (steps 1–20, weights 1–100, repetitions 1–10). `measure` is `time`, `perEdge` or `normalized`; `statistic` is `median`, `mean` or `min`.
 
 ## Code
 
@@ -60,7 +82,9 @@ The sun/moon button in the sidebar switches between the dark (default) and light
 | `js/duan-trace.js` | The same for Duan: also rebuilds the call stack (each call's bound, sources, pivots, W, batch and its own D) |
 | `js/visualizer.js` | Visualize view controller: tiles, generator, playback, HUD. Holds the display metadata for algorithms and queues (`ALGORITHM_META`, `QUEUE_META`, `PLANNED_*`) |
 | `js/line-chart.js` | SVG line chart with whiskers, direct labels, a crosshair tooltip and highlight of the line under the pointer |
-| `js/benchmark.js` | Benchmark view controller: sweep planning, running, verdict, table, export |
+| `js/benchmark.js` | Benchmark view controller: sweep planning, running, verdict, table, exports, parameter import/export |
+| `js/bench-params.js` | Parameter file format: validation of imported files, file names |
+| `js/chart-export.js` | Turns a rendered chart into a standalone SVG (computed styles inlined, legend) or a PNG |
 
 **New algorithm or queue in the backend**: it appears automatically from the catalog. To give it a proper icon and short label, add an entry to `ALGORITHM_META` or `QUEUE_META`. A new algorithm also needs a trace replay like `trace.js` / `duan-trace.js`; `Visualizer` picks one by the simulation's `algorithm`. Remove its `PLANNED_*` placeholder once it's real. Until the backend marks it `traceable`, it stays a *soon* tile in Visualize but already runs in Benchmark.
 
