@@ -6,3 +6,4 @@ cmake-build-*/
 # Measured data that the documentation cites
 !docs/data/*.csv
 !docs/benchmarks/*.csv
+submit/
