@@ -456,17 +456,6 @@ at compile time.
 
 == Duan et al. <sec:impl-duan>
 
-#outline-note[
-  - Two implementations: fast `Duan<Q>` (benchmarks) and readable
-    `SteppedDuan` (visualization), kept equivalent and cross-checked in
-    tests.
-  - `BatchQueue` as $D$; deviations from the paper and why (ties,
-    completion flag instead of erasure, epoch-stamped sets, per-level
-    scratch buffers).
-  - Optimization history from `docs/speed_progress.md` (summarized here,
-    details in @sec:experiments).
-]
-
 Duan et al.'s algorithm exists in two implementations that make the same
 decisions. `Duan<Q>` is the fast one that benchmarks run. `SteppedDuan` is
 a readable version with plain containers (a `std::map` as $D$) that records
@@ -513,8 +502,7 @@ largest single optimization (32 % faster on integer weights).
 *Stale entries.* When a lower level improves a vertex's distance, an upper
 level's $D$ may still hold the vertex with its old key. Like the paper, we
 leave such entries in place. A vertex that has been settled is marked with a
-1-bit flag, and Pull drops marked vertices from its batch. Erasing a settled
-vertex from the $D$ of every level instead cost $L$ cache misses per vertex.
+1-bit flag, and Pull drops marked vertices from its batch.
 
 *Sets in $O(1)$.* The algorithm repeatedly builds and discards vertex sets:
 $W$, the vertices of one Bellman–Ford round, the vertices of one base case.
@@ -523,10 +511,11 @@ stamp equals the current epoch, and incrementing the epoch empties the set.
 The stamps, the distance and the predecessor of a vertex share one 32-byte
 record, so a relaxation touches a single cache line per vertex.
 
-*Constant degree.* We do not apply the constant-degree transformation. Our
-sparse graphs have a small average degree already, and the transformation
-would multiply the number of vertices by the average degree, which would
-only make the algorithm slower in practice.
+*Constant degree.* We do not apply the constant-degree transformation. Such
+a transformation would multiply the number off vertices by the average degree,
+which would affect the memory cost significantly, reduce the maximum supported
+graph size and would make the algorithm slower in practice. This doesn't affect
+correctness as described by @duan2025.
 
 == Correctness
 #outline-note[
