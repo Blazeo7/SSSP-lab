@@ -989,9 +989,18 @@ conclusions are our own.
 @tab:libs lists all third-party software. We use every library without
 changes. Boost.Heap is installed on the system, CMake downloads
 cpp-httplib, nlohmann/json and GoogleTest, and Cytoscape.js is included in
-the frontend. We used Valgrind and Typst only as tools.
+the frontend. We used Valgrind, Typst, Nix and process-compose only as
+tools.
 
-#todo[Check the licences of lovelace, Typst, Valgrind and the UI fonts against their sources.]
+To make the build reproducible, the repository also contains a Nix flake.
+Its lock file pins all packages, including the compiler, CMake and Boost.
+The flake downloads the same versions of cpp-httplib, nlohmann/json and
+GoogleTest and checks them by hash, so the build does not depend on what is
+installed on the system. `nix run` builds the backend, runs its unit tests
+and starts the backend and the UI. `nix run .#test` runs only the tests,
+and `nix develop` opens a shell with all build dependencies.
+
+#todo[Check the licences of lovelace, Typst, Valgrind, Nix, process-compose and the UI fonts against their sources.]
 
 #figure(
   table(
@@ -1007,6 +1016,8 @@ the frontend. We used Valgrind and Typst only as tools.
     [lovelace 0.3.1], [MIT], [pseudo-code in this paper],
     [Typst 0.14], [Apache-2.0], [typesetting this paper],
     [Valgrind (callgrind)], [GPL-2.0], [cache simulation (@tab:callgrind)],
+    [Nix], [LGPL-2.1], [reproducible build],
+    [process-compose], [Apache-2.0], [running backend and UI under Nix],
     [JetBrains Mono, IBM Plex Sans], [OFL-1.1], [fonts of the UI],
   ),
   caption: [Third-party software],
