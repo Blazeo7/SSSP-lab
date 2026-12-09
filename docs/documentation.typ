@@ -669,6 +669,7 @@ per call. So in the charts, the three Duan lines lie on top of each other.
     [$9.6 dot 10^5$], [170], [243], [1.43], [3],
     [$3 dot 10^6$], [531], [855], [1.61], [4],
   ),
+  placement: auto,
   caption: [Dijkstra vs. Duan et al. (both with our heap) by graph size; $L$ is the recursion depth. †Second machine (AMD Ryzen)],
 ) <tab:scaling>
 
