@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1165" viewBox="0 0 1400 1165">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a525c"/></marker></defs>
+<rect width="1400" height="1165" fill="#ffffff"/>
+<text x="30" y="40" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="22" font-weight="700" fill="#1d232b">sssp-lab architecture</text>
+<text x="290" y="40" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="14" fill="#5b6470">static UI  ·  C++20 REST backend (namespace sp), layers depend only downward</text>
+<rect x="30" y="60" width="1340" height="170" rx="14" fill="#f7f7f9" stroke="#d9dce1"/>
+<text x="54" y="90" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5" fill="#b3262d">FRONTEND</text>
+<text x="167.7" y="90" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#5b6470">frontend/ · ES modules, no build step</text>
+<rect x="80" y="110" width="230" height="90" rx="8" fill="#ffffff" stroke="#b3262d" stroke-width="1.6"/>
+<text x="195.0" y="140.0" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="15" font-weight="700" fill="#1d232b">api.js</text>
+<text x="195.0" y="161.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">fetch wrapper</text>
+<text x="195.0" y="180.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">error JSON → ApiError</text>
+<rect x="350" y="110" width="300" height="90" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="500.0" y="140.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Visualize view</text>
+<text x="500.0" y="161.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">graph-canvas.js (Cytoscape) · graph-model.js</text>
+<text x="500.0" y="180.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">trace.js · duan-trace.js replay the trace</text>
+<rect x="690" y="110" width="300" height="90" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="840.0" y="140.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Benchmark view</text>
+<text x="840.0" y="161.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">one request per sweep point</text>
+<text x="840.0" y="180.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">SVG chart · verdict · CSV / JSON export</text>
+<rect x="1030" y="110" width="290" height="90" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="1175.0" y="140.0" text-anchor="middle" font-family="DejaVu Sans Mono, monospace" font-size="15" font-weight="700" fill="#1d232b">main.js</text>
+<text x="1175.0" y="161.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">routing #/visualize · #/benchmark</text>
+<text x="1175.0" y="180.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">theme switch · backend health polling</text>
+<path d="M350,155 L310,155" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<path d="M690,185 L670,185 L670,212 L195,212 L195,200" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<rect x="30" y="270" width="1340" height="230" rx="14" fill="#fbf3f3" stroke="#ecd3d4"/>
+<text x="54" y="300" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5" fill="#b3262d">API</text>
+<text x="105.7" y="300" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#5b6470">api/</text>
+<rect x="80" y="320" width="170" height="80" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="165.0" y="345.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">ApiServer</text>
+<text x="165.0" y="366.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">cpp-httplib · CORS</text>
+<text x="165.0" y="385.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">exceptions → 400 / 500</text>
+<rect x="310" y="320" width="140" height="80" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="380.0" y="345.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Router</text>
+<text x="380.0" y="366.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">(method, path)</text>
+<text x="380.0" y="385.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">→ action</text>
+<rect x="490" y="320" width="300" height="80" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="640.0" y="345.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Controllers</text>
+<text x="640.0" y="366.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">Algorithm · Graph</text>
+<text x="640.0" y="385.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">Simulation · Benchmark</text>
+<rect x="830" y="320" width="230" height="80" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="945.0" y="345.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Request DTOs</text>
+<text x="945.0" y="366.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">XxxDto::fromJson</text>
+<text x="945.0" y="385.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">shape and types (JsonReader)</text>
+<rect x="1100" y="320" width="220" height="80" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="1210.0" y="345.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">RequestValidator</text>
+<text x="1210.0" y="366.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">ids, ranges, size Limits</text>
+<text x="1210.0" y="385.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">ValidationError → 400 + field</text>
+<rect x="80" y="420" width="370" height="60" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="265.0" y="445.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Responses</text>
+<text x="265.0" y="466.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">results → JSON · ∞ and −1 → null</text>
+<path d="M250,360 L310,360" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<path d="M450,360 L490,360" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<path d="M790,360 L830,360" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<path d="M1060,360 L1100,360" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<path d="M165,200 L165,320" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text x="177" y="256" text-anchor="start" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" font-style="italic" fill="#3d4550" paint-order="stroke" stroke="#ffffff" stroke-width="4">JSON over HTTP  ·  /api/*</text>
+<path d="M520,400 L520,450 L450,450" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<path d="M165,420 L165,400" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<rect x="30" y="520" width="1340" height="270" rx="14" fill="#f2f5fa" stroke="#d3dbe8"/>
+<text x="54" y="550" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5" fill="#b3262d">APPLICATION</text>
+<text x="204.9" y="550" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#5b6470">application/ · use cases</text>
+<rect x="80" y="600" width="260" height="90" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="210.0" y="620.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">AlgorithmCatalog</text>
+<text x="210.0" y="641.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">ids and supported</text>
+<text x="210.0" y="660.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">algorithm × queue pairs</text>
+<text x="210.0" y="679.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">(read by validator, /algorithms)</text>
+<rect x="380" y="600" width="280" height="90" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="520.0" y="630.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">SimulationService</text>
+<text x="520.0" y="651.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">runs to completion, stateless</text>
+<text x="520.0" y="670.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">→ full step trace + distances</text>
+<rect x="700" y="600" width="320" height="90" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="860.0" y="620.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">BenchmarkService</text>
+<text x="860.0" y="641.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">mutex-serialized · CpuTopology</text>
+<text x="860.0" y="660.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">pinned workers, warm-up + latch</text>
+<text x="860.0" y="679.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">runFast() timings, matchesReference</text>
+<rect x="1060" y="600" width="260" height="90" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="1190.0" y="630.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">GraphGenerator</text>
+<text x="1190.0" y="651.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">random · grid · complete</text>
+<text x="1190.0" y="670.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">deterministic by seed</text>
+<rect x="380" y="720" width="640" height="52" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="700.0" y="741.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">AlgorithmFactory</text>
+<text x="700.0" y="762.0" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12.5" fill="#5b6470">runtime enums → template instantiations</text>
+<path d="M600,400 L600,600" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text x="610" y="560" text-anchor="start" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" font-style="italic" fill="#3d4550" paint-order="stroke" stroke="#ffffff" stroke-width="4">config / result</text>
+<path d="M760,400 L760,600" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text x="770" y="560" text-anchor="start" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" font-style="italic" fill="#3d4550" paint-order="stroke" stroke="#ffffff" stroke-width="4">config / result</text>
+<path d="M1020,645 L1060,645" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<path d="M480,690 L480,720" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<text x="490" y="710" text-anchor="start" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" font-style="italic" fill="#3d4550" paint-order="stroke" stroke="#ffffff" stroke-width="4">createTraced()</text>
+<path d="M860,690 L860,720" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<text x="870" y="710" text-anchor="start" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" font-style="italic" fill="#3d4550" paint-order="stroke" stroke="#ffffff" stroke-width="4">create()</text>
+<rect x="30" y="810" width="1340" height="330" rx="14" fill="#f3f8f3" stroke="#d3e3d4"/>
+<text x="54" y="840" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" letter-spacing="1.5" fill="#b3262d">DOMAIN</text>
+<text x="142.9" y="840" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#5b6470">domain/ · no I/O</text>
+<rect x="80" y="870" width="380" height="250" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="96" y="896" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Algorithms</text>
+<text x="96" y="915" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" fill="#5b6470">IAlgorithm (virtual) over templates</text>
+<rect x="92" y="932" width="356" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="104" y="948" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">Dijkstra&lt;Q, Sink&gt;</text>
+<text x="104" y="963" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">step() for traces · runFast() for benchmarks</text>
+<rect x="92" y="978" width="356" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="104" y="994" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">Duan&lt;Q&gt;</text>
+<text x="104" y="1009" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">BMSSP, fast · FindPivots + BatchQueue</text>
+<rect x="92" y="1024" width="356" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="104" y="1040" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">SteppedDuan&lt;Q, Sink&gt;</text>
+<text x="104" y="1055" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">readable twin · emits DuanCommand</text>
+<rect x="92" y="1070" width="356" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="104" y="1086" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">DuanParameters</text>
+<text x="104" y="1101" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">k, t (defaults from log n)</text>
+<rect x="500" y="870" width="330" height="250" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="516" y="896" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Priority queues</text>
+<text x="516" y="915" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" fill="#5b6470">PriorityQueue concept · Q of the variant</text>
+<rect x="512" y="932" width="306" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="524" y="948" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">CustomBinaryHeap</text>
+<text x="524" y="963" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">our own binary heap</text>
+<rect x="512" y="978" width="306" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="524" y="994" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">BoostBinaryHeap</text>
+<text x="524" y="1009" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">boost::heap::d_ary_heap, arity 2</text>
+<rect x="512" y="1024" width="306" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="524" y="1040" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">BoostFibonacciHeap</text>
+<text x="524" y="1055" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">boost::heap::fibonacci_heap</text>
+<rect x="512" y="1070" width="306" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="524" y="1086" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">BatchQueue</text>
+<text x="524" y="1101" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">Duan's D, not swappable</text>
+<rect x="870" y="870" width="250" height="250" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="886" y="896" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Commands</text>
+<text x="886" y="915" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" fill="#5b6470">step events and sinks</text>
+<rect x="882" y="932" width="226" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="894" y="948" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">DijkstraCommand</text>
+<text x="894" y="963" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">extract · relax · settle …</text>
+<rect x="882" y="978" width="226" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="894" y="994" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">DuanCommand</text>
+<text x="894" y="1009" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">call · pivots · pull · complete …</text>
+<rect x="882" y="1024" width="226" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="894" y="1040" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">VectorCommandSink</text>
+<text x="894" y="1055" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">records into a Trace</text>
+<rect x="882" y="1070" width="226" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="894" y="1086" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">NullCommandSink</text>
+<text x="894" y="1101" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">enabled = false, compiled away</text>
+<rect x="1160" y="870" width="160" height="250" rx="8" fill="#ffffff" stroke="#c3c9d1" stroke-width="1.2"/>
+<text x="1176" y="896" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="15" font-weight="700" fill="#1d232b">Graph</text>
+<text x="1176" y="915" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" fill="#5b6470">adjacency → CSR</text>
+<rect x="1172" y="932" width="136" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="1184" y="948" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">add_edge</text>
+<text x="1184" y="963" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">w ≥ 0, finite</text>
+<rect x="1172" y="978" width="136" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="1184" y="994" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">finalize()</text>
+<text x="1184" y="1009" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">pack to CSR</text>
+<rect x="1172" y="1024" width="136" height="38" rx="6" fill="#f5f6f8" stroke="#e1e4e8"/>
+<text x="1184" y="1040" font-family="DejaVu Sans Mono, monospace" font-size="13" font-weight="700" fill="#1d232b">neighbors()</text>
+<text x="1184" y="1055" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="11.5" fill="#5b6470">inline span</text>
+<path d="M420,772 L420,870" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<text x="430" y="834" text-anchor="start" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" font-style="italic" fill="#3d4550" paint-order="stroke" stroke="#ffffff" stroke-width="4">instantiates</text>
+<path d="M640,772 L640,870" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<path d="M960,772 L960,870" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<path d="M1240,690 L1240,870" fill="none" stroke="#4a525c" stroke-width="1.5"  marker-end="url(#ah)"/>
+<text x="1250" y="834" text-anchor="start" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="12" font-style="italic" fill="#3d4550" paint-order="stroke" stroke="#ffffff" stroke-width="4">builds</text>
+</svg>
