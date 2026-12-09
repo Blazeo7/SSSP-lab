@@ -19,4 +19,4 @@ Each benchmark in `docs/documentation.typ` was run in the application's Benchmar
 
 All runs: seed 42, source vertex 0, all six variants (Dijkstra and Duan et al., each with the custom binary heap and the Boost binary and Fibonacci heaps), sequential timing, one warm-up run and 10 timed runs per variant and size.
 
-Measured on an Intel Core i7-11370H (Linux, GCC 16, Release build). To repeat a run, start the backend and the UI (see the top-level README), open Benchmark, import the parameter file and press Run.
+Measured on an Intel Core i7-11370H (Linux, GCC 16, Release build). The exception is `scaling-random-int`, measured on an AMD Ryzen 7 7735HS (16 MB L3) with the same build, because its Intel run had an outlier (four runs of Dijkstra with the Boost binary heap at N = 3·10⁶ took 11–17 s instead of 4.7 s). To repeat a run, start the backend and the UI (see the top-level README), open Benchmark, import the parameter file and press Run.
