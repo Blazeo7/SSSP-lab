@@ -1,6 +1,17 @@
 #import "@preview/charged-ieee:0.1.3": ieee
 #import "@preview/lovelace:0.3.1": pseudocode-list
 
+// Unfinished work: a loud box so it cannot be missed in the PDF. Remove each
+// one once its item is done.
+#let todo(body) = block(
+  width: 100%,
+  inset: 7pt,
+  radius: 3pt,
+  fill: rgb("#fff1f0"),
+  stroke: 1.5pt + rgb("#d0021b"),
+  text(fill: rgb("#a00010"), [*TODO:* #body]),
+)
+
 // Padded, captioned container for code and terminal listings so they stand
 // out from the surrounding text.
 #let listing(code, caption) = figure(
@@ -780,7 +791,7 @@ lower level's $D$ pulls batches of $M = 1$ while it holds up to
 $k dot 2^14$ entries, so it consists of tens of thousands of one-entry
 blocks; we believe that inserting into this block sequence, which our
 implementation keeps in a vector, then dominates.
-// TODO verify the t = 14 explanation with a profile.
+#todo[Verify the $t = 14$ explanation with a profile; it is only our guess.]
 
 The surprising cell is $t = 10$ ($L = 2$): there, Duan et al. are _faster_
 than Dijkstra, by up to 18 %. We repeated this configuration on other
@@ -814,7 +825,7 @@ $O(m log^(2 slash 3) n)$. What it shows is that a shallow recursion with
 batched, unsorted pulls can beat a binary heap on large random graphs,
 where Dijkstra's heap no longer fits in the cache. We have not analysed
 the cause in detail.
-// TODO profile the L = 2 configuration (cache misses, edge visits).
+#todo[Profile the $L = 2$ configuration (cache misses, edge visits) and explain why it beats Dijkstra.]
 
 == Experiment 5: Where the Time Goes <sec:time>
 
@@ -831,12 +842,12 @@ baseline.
     align: (left, right, right),
     table.header[Step][Duan \ (ms)][Duan / \ Dijkstra],
     [divide and conquer, heap as $D$], [1386], [2.04],
-    [+ FindPivots], [911], [1.33],
-    [+ `BatchQueue` as $D$], [1162], [1.72],
-    [+ balanced splits under ties], [792], [1.17],
-    [+ completion flag], [782], [1.16],
-    [+ four cache-layout steps#super[a]], [768], [1.13],
-    [+ CSR adjacency#super[b]], [745], [1.19],
+    [\+ FindPivots], [911], [1.33],
+    [\+ `BatchQueue` as $D$], [1162], [1.72],
+    [\+ balanced splits under ties], [792], [1.17],
+    [\+ completion flag], [782], [1.16],
+    [\+ four cache-layout steps#super[a]], [768], [1.13],
+    [\+ CSR adjacency#super[b]], [745], [1.19],
   ),
   caption: [Optimization steps; random graph, $n = 10^6$, integer weights. #super[a]no measurable change each. #super[b]Dijkstra also became 8 % faster],
 ) <tab:progress>
@@ -973,12 +984,16 @@ and the numbers in this text were checked against the result files in
 `docs/benchmarks/` and `docs/data/`. The design decisions, the choice of
 experiments and the conclusions are our own.
 
+#todo[Both authors: confirm that this declaration matches what each of you used AI for.]
+
 = Sources and Libraries
 
 @tab:libs lists all third-party software. We use every library unmodified:
 Boost.Heap is installed on the system, CMake downloads cpp-httplib,
 nlohmann/json and GoogleTest, and Cytoscape.js is bundled with the
 frontend. Valgrind and Typst were only used as tools.
+
+#todo[Check the licences of lovelace, Typst, Valgrind and the UI fonts against their sources.]
 
 #figure(
   table(
