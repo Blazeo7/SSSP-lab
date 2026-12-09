@@ -55,10 +55,11 @@
     with Dijkstra's algorithm on three priority queues (our own binary heap
     and the Boost binary and Fibonacci heaps) and compared them on
     generated graphs with up to $3 dot 10^6$ vertices. With the parameters
-    from the paper, the new algorithm is 11--36 % slower than Dijkstra's
+    from the paper, the new algorithm is 15--27 % slower than Dijkstra's
     algorithm with our heap on sparse random graphs and up to twice as slow
-    on grids. On large graphs it beats Dijkstra only when Dijkstra uses a
-    library heap. The predicted
+    on grids. On a second machine with a larger cache, it was up to 9 %
+    faster on mid-sized random graphs, but still 19 % slower at
+    $3 dot 10^6$ vertices. The predicted
     gain, a factor of $log^(1 slash 3) n < 3$, is consumed by repeated
     relaxations that miss the cache. A shallower recursion than the paper
     prescribes, however, beat Dijkstra by up to 18 % on large random graphs.
@@ -655,6 +656,14 @@ runs with five repetitions contained one clear outlier (Dijkstra 50 %
 slower than its neighbours at $10^5$ vertices), so we repeated all of them
 with ten.
 
+One run had to be repeated on a different machine. In the run with random
+graphs and integer weights (`scaling-random-int`), four of the ten runs of
+Dijkstra with Boost's binary heap at $3 dot 10^6$ vertices took 11--17 s
+instead of 4.7 s. We repeated this run with the same parameters on a second
+laptop, an AMD Ryzen 7 7735HS (8 cores, 16 threads, up to 4.8 GHz, 16 MB
+L3 cache), with the same compiler and build. All its measurements are
+marked † and are compared only with each other.
+
 All graphs are generated from seed $42$, with source vertex $0$. Random
 graphs have average out-degree $4$ and grids have edges in both directions,
 so both have $m approx 4 n$; weights are drawn from $[1, 100]$. Every run
@@ -668,42 +677,47 @@ each with our binary heap and the two Boost heaps.
 ]
 
 @tab:queues lists Dijkstra's running time with the Boost heaps relative to
-our heap. Our binary heap is the fastest in every configuration we
-measured; only on large grids does Boost's binary heap come within noise
-(factor $1.01$–$1.08$). The Boost Fibonacci heap is consistently about twice
-as slow as our heap on sparse graphs (factor $1.8$–$2.5$ from $3 dot 10^4$
-vertices on), as expected from
-its pointer-based structure @larkin2014.
+our heap. Our heap is the fastest in every configuration. From $10^5$
+vertices on, the Fibonacci heap is about twice as slow on sparse graphs
+(factor $1.7$--$2.5$), and the Boost binary heap is $1.4$ to $3.4$ times
+slower on random graphs. Only on grids does the Boost binary heap come
+within 11 % of ours.
 
-The Boost binary heap behaves less predictably. On grids it is at most
-11 % slower than ours from $10^5$ vertices on, but on large random graphs it
-is $2.0$ to $3.4$ times slower and falls behind even the Fibonacci heap. In
-its mutable configuration, Boost stores the elements in a linked list and
-the heap array holds iterators into it, so each comparison follows a
-pointer to a node that may be anywhere in memory. On a grid, the frontier
-stays small (about $sqrt(n)$ vertices) and those nodes stay in the cache;
-on a random graph the frontier is a large fraction of $n$ and they do not.
-Our heap stores the keys directly in the array.
+The asymptotics do not explain this ranking: both binary heaps do the same
+$O(log n)$ work per operation. What differs is the handle through which an
+element is reached. Our heap uses the vertex id, an integer: the heap array
+holds (vertex, key) pairs, and a vertex-indexed array holds each vertex's
+slot. A comparison reads two keys from one array, and decrease-key needs one
+array lookup. Boost's mutable heaps hand out pointers instead. The binary
+heap keeps its elements in a separately allocated list, and its array holds
+iterators into it; the Fibonacci heap is a tree of separately allocated
+nodes. Every comparison and every decrease-key follows a pointer to a node
+that may be anywhere in memory.
 
-The Fibonacci heap comes closest to our heap on complete graphs (factor
-$1.10$–$1.28$ for $n >= 1000$), where $m = n^2$ and the cheap
-decrease-key pays off. It still does not win.
+How much this costs depends on the frontier. On a large random graph the
+frontier is a large fraction of $n$, its nodes do not fit in the cache, and
+each pointer is a likely cache miss; there the Boost binary heap even falls
+behind the Fibonacci heap. On a grid the frontier holds only about
+$sqrt(n)$ vertices, its nodes stay in the cache, and the indirection is
+almost free. The Fibonacci heap's $O(1)$ decrease-key comes closest to
+paying off on complete graphs ($m = n^2$, factor $1.10$--$1.28$ for
+$n >= 1000$), but it does not win there either @larkin2014.
 
 #figure(
   table(
     columns: 5,
     align: (left, right, right, right, right),
     table.header[Graph][$n$][Custom \ (ms)][Boost bin. \ (×)][Boost Fib. \ (×)],
-    [random, int], [$9.8 dot 10^4$], [31.9], [1.50], [2.23],
-    [random, int], [$9.6 dot 10^5$], [643], [2.01], [2.08],
-    [random, int], [$3 dot 10^6$], [2089], [2.29], [2.24],
+    [random, int†], [$9.8 dot 10^4$], [23.7], [1.67], [1.86],
+    [random, int†], [$9.6 dot 10^5$], [501], [1.95], [1.94],
+    [random, int†], [$3 dot 10^6$], [1816], [2.04], [2.06],
     [random, real], [$9.6 dot 10^5$], [640], [2.50], [1.99],
     [random, real], [$3 dot 10^6$], [2185], [3.36], [2.44],
     [grid], [$9.6 dot 10^5$], [170], [1.01], [1.89],
     [grid], [$3 dot 10^6$], [531], [1.08], [1.98],
     [complete], [$2000$], [7.1], [1.12], [1.28],
   ),
-  caption: [Dijkstra's algorithm: median time with our heap, and the Boost heaps relative to it],
+  caption: [Dijkstra's algorithm: median time with our heap, and the Boost heaps relative to it. †Second machine (AMD Ryzen)],
 ) <tab:queues>
 
 == Experiment 2: Dijkstra vs. Duan et al. by Graph Size
@@ -715,10 +729,12 @@ decrease-key pays off. It still does not win.
 
 @fig:scaling-random-int to @fig:scaling-grid show all six variants on
 graphs from $10^4$ to $3 dot 10^6$ vertices, and @tab:scaling compares
-Dijkstra's algorithm and Duan et al.'s algorithm, both with our heap. Duan et
-al. are slower at every size: on random graphs by 11–36 % from $10^5$
-vertices on, on grids by 43–92 %, and by more on the smallest graphs, where
-the recursion's fixed costs dominate. Duan et al. with the Boost heaps are
+Dijkstra's algorithm and Duan et al.'s algorithm, both with our heap. On the
+Intel laptop, Duan et al. are slower at every size: on random graphs with
+real weights by 15–27 % from $10^5$ vertices on, on grids by 43–92 %, and by
+more on the smallest graphs, where the recursion's fixed costs dominate. On
+the Ryzen, with integer weights, they are 3–9 % _faster_ from $10^5$ to
+$10^6$ vertices and 19 % slower at $3 dot 10^6$. Duan et al. with the Boost heaps are
 within 5 % of Duan et al. with our heap from $3 dot 10^5$ vertices on,
 because the heap is only used in the base case, which settles at most
 $k + 1$ vertices per call. In the charts, the three Duan lines therefore
@@ -728,7 +744,7 @@ lie on top of each other.
   image("benchmarks/scaling-random-int.svg", width: 100%),
   placement: top,
   scope: "parent",
-  caption: [Median running time on random graphs with integer weights, logarithmic $x$-axis. Exported from the Benchmark view; parameters, measurements and chart in `docs/benchmarks/scaling-random-int.*`.],
+  caption: [Median running time on random graphs with integer weights, logarithmic $x$-axis, measured on the second machine (AMD Ryzen). Exported from the Benchmark view; parameters, measurements and chart in `docs/benchmarks/scaling-random-int.*`.],
 ) <fig:scaling-random-int>
 
 #figure(
@@ -750,11 +766,11 @@ lie on top of each other.
     columns: 5,
     align: (right, right, right, right, right),
     table.header[$n$][Dijkstra \ (ms)][Duan \ (ms)][Duan / \ Dijkstra][$L$],
-    table.cell(colspan: 5, align: center)[_random, integer weights_],
-    [$9.8 dot 10^4$], [31.9], [36.0], [1.13], [3],
-    [$3.1 dot 10^5$], [166], [202], [1.22], [4],
-    [$9.6 dot 10^5$], [643], [716], [1.11], [3],
-    [$3 dot 10^6$], [2089], [2847], [1.36], [4],
+    table.cell(colspan: 5, align: center)[_random, integer weights†_],
+    [$9.8 dot 10^4$], [23.7], [22.6], [0.95], [3],
+    [$3.1 dot 10^5$], [125], [121], [0.97], [4],
+    [$9.6 dot 10^5$], [501], [458], [0.91], [3],
+    [$3 dot 10^6$], [1816], [2157], [1.19], [4],
     table.cell(colspan: 5, align: center)[_random, real weights_],
     [$9.8 dot 10^4$], [30.4], [34.9], [1.15], [3],
     [$3.1 dot 10^5$], [152], [188], [1.24], [4],
@@ -766,13 +782,13 @@ lie on top of each other.
     [$9.6 dot 10^5$], [170], [243], [1.43], [3],
     [$3 dot 10^6$], [531], [855], [1.61], [4],
   ),
-  caption: [Dijkstra vs. Duan et al. (both with our heap) by graph size; $L$ is the recursion depth],
+  caption: [Dijkstra vs. Duan et al. (both with our heap) by graph size; $L$ is the recursion depth. †Second machine (AMD Ryzen)],
 ) <tab:scaling>
 
 If the theory described the running time, the ratio Duan / Dijkstra would
 fall slowly as $n$ grows, by the factor $log^(1 slash 3) n$, which changes
 from $2.55$ to $2.78$ over the range of @tab:scaling. No such trend is
-visible. Instead, the ratio follows the recursion depth
+visible on either machine. Instead, the ratio follows the recursion depth
 $L = ceil(ceil(log_2 n) slash t)$: in all three families it is higher at
 $3.1 dot 10^5$ and $3 dot 10^6$ vertices, where the recursion has four
 levels, than at the neighbouring sizes with three. Every level relaxes the
@@ -781,14 +797,16 @@ more than the slowly growing $log n$ of Dijkstra's heap.
 
 Normalizing by the theoretical bounds shows the same from the other side.
 On grids, Dijkstra's time per $m log_2 n$ is constant ($2.0$–$2.2$ ns over
-the whole range), exactly as its analysis predicts. On random graphs it
-grows from $4.7$–$4.9$ ns at $10^5$ vertices to $8.1$–$8.5$ ns at
+the whole range), exactly as its analysis predicts. On random graphs with
+real weights it grows from $4.7$ ns at $10^5$ vertices to $8.5$ ns at
 $3 dot 10^6$: once the
 vertex records and edges no longer fit in the 12 MB L3 cache (between $10^5$
 and $3 dot 10^5$ vertices), each relaxation becomes a cache miss, and the
 time per operation nearly doubles. Duan et al.'s time per
-$m log^(2 slash 3) n$ grows from $13.7$–$14.1$ to $30.0$–$30.7$ ns on random
-graphs. Both cost models are
+$m log^(2 slash 3) n$ grows from $13.7$ to $30.0$ ns on the same graphs.
+The Ryzen, with a 16 MB L3 cache, shows the same growth at lower cost
+($3.6$ to $7.0$ ns for Dijkstra, $8.9$ to $23.2$ ns for Duan et al.), and
+Duan et al.'s time grows faster there too. Both cost models are
 dominated by memory accesses, not by the comparisons that the analysis
 counts.
 
@@ -834,8 +852,8 @@ less.
 
 Integer weights from $[1, 100]$ give many vertices with equal distances.
 In the final implementation they cost Duan et al. no more than real weights
-do (@tab:scaling); at $9.6 dot 10^5$ vertices the ratio is $1.11$ against
-$1.18$. This was not always the case: before splits in $D$ handled ties,
+do: at $10^6$ vertices on the Intel laptop, the ratio Duan / Dijkstra is
+$1.16$ with integer weights and $1.14$ with real weights (@tab:twolevel). This was not always the case: before splits in $D$ handled ties,
 integer weights made Duan et al. 42 % slower than real weights
 (@sec:time).
 
@@ -998,11 +1016,13 @@ smallest one.
 ]
 
 *Is the speedup real?* Asymptotically, yes; the result is a proof. In our
-experiments, with the paper's parameters, no: Duan et al.'s algorithm is
-11–36 % slower than Dijkstra's algorithm with a good binary heap on sparse
-random graphs, 43–92 % slower on grids, and more on dense graphs. The ratio
-shows no trend towards a crossover up to $3 dot 10^6$ vertices; it follows
-the depth of the recursion instead.
+experiments, with the paper's parameters, mostly no: on the Intel laptop,
+Duan et al.'s algorithm is 15–27 % slower than Dijkstra's algorithm with a
+good binary heap on sparse random graphs, 43–92 % slower on grids, and more
+on dense graphs. On the Ryzen it was 3–9 % faster on random graphs with
+$10^5$ to $10^6$ vertices, but 19 % slower at $3 dot 10^6$. On neither
+machine does the ratio trend towards a crossover up to $3 dot 10^6$
+vertices; it follows the depth of the recursion instead.
 
 *Why not?* The theoretical gain is a factor of $log^(1 slash 3) n$, which
 is below $3$ for any graph that fits in memory. The analysis counts
@@ -1035,10 +1055,13 @@ times slower than with ours on large random graphs, so a comparison against
 library heaps alone would have shown Duan et al. as clearly faster.
 Conversely, Duan et al. hardly depend on the heap at all.
 
-*Threats to validity.* All measurements come from one laptop; a machine
-with a larger cache or different memory latency may move the numbers. We
-only used generated graphs; real road networks resemble our grids more than
-our random graphs. Each configuration was run five times with one seed.
+*Threats to validity.* Almost all measurements come from one laptop. The
+one run we repeated on a second laptop with a larger L3 cache moved the
+ratio Duan / Dijkstra by 17--25 percentage points in Duan et al.'s favour,
+so the hardware matters as much as the implementation. We only used
+generated graphs; real road networks resemble our grids more than our
+random graphs. Each configuration was run ten times (five in
+`tools/experiments/`) with one seed.
 Finally, Dijkstra's algorithm has had sixty years of engineering, while our
 implementation of Duan et al. is the work of a few weeks; a better
 implementation may close part of the gap, but the repeated edge visits are
@@ -1053,10 +1076,11 @@ We implemented Dijkstra's algorithm with three priority queues and the
 recent algorithm of Duan et al., which breaks the sorting barrier for
 directed SSSP. With the parameters from the paper, the new algorithm is
 slower than Dijkstra's algorithm with our binary heap on every graph we
-measured, by 11–36 % on sparse random graphs and more on grids and dense
-graphs. On large graphs it beats Dijkstra only when Dijkstra uses a
-library heap: either Boost heap on random graphs, and the Fibonacci heap on
-grids. The
+measured on our main machine, by 15–27 % on sparse random graphs and more
+on grids and dense graphs. On a second machine with a larger cache, it was
+up to 9 % faster on mid-sized random graphs, but not on the largest one.
+Against a library heap it wins much more often: either Boost heap on
+random graphs, and the Fibonacci heap on grids. The
 theoretical gain of $log^(1 slash 3) n < 3$ is smaller than the constant
 factors that come from repeated, cache-missing relaxations. A shallow
 two-level recursion, outside the analysed parameters, beat Dijkstra by up
