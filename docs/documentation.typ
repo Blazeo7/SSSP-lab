@@ -826,10 +826,8 @@ reason in detail.
 
 Our first working version of Duan et al.'s algorithm was twice as slow as
 Dijkstra's algorithm. @tab:progress lists the optimizations that brought it
-to 12–19 % slower than Dijkstra on random graphs with $10^6$ vertices. The
-file `docs/speed_progress.md` describes each step and the evidence for it.
-We measured all steps with `tools/speed/measure.sh` in one session, against
-the same Dijkstra baseline.
+to 12–19 % slower than Dijkstra on random graphs with $10^6$ vertices. We
+measured all steps in one session, against the same Dijkstra baseline.
 
 #figure(
   table(
