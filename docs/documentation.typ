@@ -970,8 +970,8 @@ whose block sequence does not become slow for small batches.
 
 = Use of AI Tools
 
-Following the rules of Brno University of Technology on the use of AI
-@vut-ai, we declare that we used Claude Code (Anthropic), an AI coding
+Following the rules of Brno University of Technology on the use of AI,
+we declare that we used Claude Code (Anthropic), an AI coding
 assistant, during the whole project. We used it for parts of the backend
 and its tests, most of the frontend, the benchmark and measurement tools,
 the architecture diagram, and drafts of parts of this text. Commits that it
@@ -1004,7 +1004,7 @@ the frontend. We used Valgrind and Typst only as tools.
     [nlohmann/json 3.12 @nlohmann-json], [MIT], [JSON parsing and output],
     [GoogleTest 1.14 @googletest], [BSD-3-Clause], [unit tests],
     [Cytoscape.js 3.30 @cytoscape2016], [MIT], [graph drawing in the UI],
-    [charged-ieee @charged-ieee], [MIT-0], [template of this paper],
+    [charged-ieee], [MIT-0], [template of this paper],
     [lovelace 0.3.1], [MIT], [pseudo-code in this paper],
     [Typst 0.14], [Apache-2.0], [typesetting this paper],
     [Valgrind (callgrind)], [GPL-2.0], [cache simulation (@tab:callgrind)],
