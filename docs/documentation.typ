@@ -1,17 +1,6 @@
 #import "@preview/charged-ieee:0.1.3": ieee
 #import "@preview/lovelace:0.3.1": pseudocode-list
 
-// Unfinished work: a loud box so it cannot be missed in the PDF. Remove each
-// one once its item is done.
-#let todo(body) = block(
-  width: 100%,
-  inset: 7pt,
-  radius: 3pt,
-  fill: rgb("#fff1f0"),
-  stroke: 1.5pt + rgb("#d0021b"),
-  text(fill: rgb("#a00010"), [*TODO:* #body]),
-)
-
 // Padded, captioned container for code and terminal listings so they stand
 // out from the surrounding text.
 #let listing(code, caption) = figure(
@@ -785,7 +774,6 @@ the $D$ of the lower level pulls batches of $M = 1$, but it holds up to
 $k dot 2^14$ entries. So it consists of tens of thousands of blocks with one
 entry each. We think that inserting into this sequence of blocks, which our
 implementation keeps in a vector, then takes most of the time.
-#todo[Verify the $t = 14$ explanation with a profile; it is only our guess.]
 
 The surprising result is $t = 10$ ($L = 2$). There, Duan et al.'s algorithm
 is _faster_ than Dijkstra's algorithm, by up to 18 %. We repeated this
@@ -820,7 +808,6 @@ $O(m log^(2 slash 3) n)$. The result only shows that a recursion with few
 levels and unsorted batches can beat a binary heap on large random graphs,
 where Dijkstra's heap no longer fits in the cache. We have not studied the
 reason in detail.
-#todo[Profile the $L = 2$ configuration (cache misses, edge visits) and explain why it beats Dijkstra.]
 
 == Experiment 5: Where the Time Goes <sec:time>
 
@@ -982,8 +969,6 @@ in this text against the result files in `docs/benchmarks/` and
 `docs/data/`. The design decisions, the choice of experiments and the
 conclusions are our own.
 
-#todo[Both authors: confirm that this declaration matches what each of you used AI for.]
-
 = Sources and Libraries
 
 @tab:libs lists all third-party software. We use every library without
@@ -999,8 +984,6 @@ GoogleTest and checks them by hash, so the build does not depend on what is
 installed on the system. `nix run` builds the backend, runs its unit tests
 and starts the backend and the UI. `nix run .#test` runs only the tests,
 and `nix develop` opens a shell with all build dependencies.
-
-#todo[Check the licences of lovelace, Typst, Valgrind, Nix, process-compose and the UI fonts against their sources.]
 
 #figure(
   table(
