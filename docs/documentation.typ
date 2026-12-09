@@ -950,10 +950,6 @@ factors caused by repeated relaxations that miss the cache. A recursion
 with only two levels, outside the parameters of the analysis, beat
 Dijkstra by up to 18 % on large random graphs with real weights.
 
-Future work: profile the two-level configuration, measure on real road
-networks and on a machine with a different cache hierarchy, and try a $D$
-whose block sequence does not become slow for small batches.
-
 = Use of AI Tools
 
 Following the rules of Brno University of Technology on the use of AI,
