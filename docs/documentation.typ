@@ -223,9 +223,6 @@ Fibonacci heap only helps asymptotically when $m$ is much larger than $n$ ($m
 #outline-note[
   - Asymptotics vs. constants: Fibonacci heaps lose to simple heaps in
     practice (pointer chasing, poor locality) @larkin2014 @chen2007.
-  - Design space of our own binary heap: implicit array, position index
-    for decrease-key, arity, sift strategy. Which choices we made and why.
-  - Boost.Heap variants used @boost-heap and their mutable-handle API.
 ]
 
 Asymptotic bounds hide constant factors, and for priority queues these
@@ -237,24 +234,9 @@ extract-min; each of these steps is a potential cache miss. Empirical
 studies have repeatedly found that simple array-based heaps beat Fibonacci
 heaps in Dijkstra's algorithm on realistic inputs @chen2007 @larkin2014.
 
-Our own heap is therefore a binary heap with these design choices:
-- *Implicit array.* The heap is a `std::vector` of (vertex, key) pairs; the
-  children of slot $i$ are $2i + 1$ and $2i + 2$.
-- *Position table.* A vertex-indexed array stores each vertex's slot, so
-  decrease-key finds the element in $O(1)$ and sifts it up in
-  $O(log n)$. The vertex id doubles as the handle, so no handle objects are
-  allocated.
-- *Hole-based sifting.* Instead of swapping an element with its parent or
-  child at every level, sifting moves a "hole" and writes the moving element
-  once at the end, which halves the number of writes.
-- *Reused buffers.* `clear()` resets only the positions of the elements
-  still in the heap and keeps the allocated memory, so repeated benchmark
-  runs allocate nothing.
-
-The library baselines are Boost.Heap's `d_ary_heap` with arity 2 and
-`fibonacci_heap` @boost-heap, both configured as _mutable_ so that they return
-handles that support decrease-key. Both store elements in separately
-allocated nodes reached through handles, which our heap avoids.
+Our experiments compare one such array-based binary heap of our own
+(@sec:impl-heap) with the binary and Fibonacci heaps of Boost.Heap
+@boost-heap.
 
 = The Sorting Barrier <sec:barrier>
 
@@ -332,7 +314,7 @@ which a standard transformation ensures (each vertex is replaced by a
 zero-weight cycle with one vertex per incident edge, so $n$ becomes
 $O(m)$). It also assumes that all paths have distinct lengths, so that the
 tight edges form a forest. We discuss how our implementation handles both in
-@sec:impl.
+@sec:impl-duan.
 
 *Expectation.* On a graph with $m = Theta(n)$, the theoretical gain over
 Dijkstra is a factor of $log n slash log^(2 slash 3) n = log^(1 slash 3) n$.
@@ -346,19 +328,14 @@ on real hardware unlikely, and the experiments test this expectation.
 
 = Design and Implementation <sec:impl>
 == Architecture
-#outline-note[
-  - C++20 backend with a REST API, static web frontend; layer diagram
-    (`docs/architecture.png`): api → application → domain.
-  - Templates for speed ($"Dijkstra"<Q, "Sink">$) plus a virtual interface
-    so the factory can choose variants at run time.
-  - Third-party libraries: Boost.Heap @boost-heap, cpp-httplib
-    @httplib, nlohmann/json @nlohmann-json, GoogleTest @googletest,
-    Cytoscape.js @cytoscape2016.
-]
 
-The application has two parts (@fig:architecture): a backend in C++20 that
-implements the algorithms and serves a REST API, and a static web frontend
-that visualizes algorithms and runs benchmarks through that API.
+The application has two parts connected by a REST API (@fig:architecture).
+The backend, written in C++20, holds the graphs, the algorithms and the
+priority queues, and runs simulations and benchmarks on request. The
+frontend is a static web page that draws graphs with Cytoscape.js
+@cytoscape2016, plays algorithm runs back step by step and plots benchmark
+results. The two exchange only JSON over HTTP, so the UI stays simple and
+every measurement runs natively in the backend.
 
 #figure(
   image("architecture.png", width: 100%),
@@ -368,90 +345,79 @@ that visualizes algorithms and runs benchmarks through that API.
 ) <fig:architecture>
 
 The backend has three layers, and a layer never depends on a layer above
-it. The _domain_ layer holds the graph, the algorithms and the priority
-queues, and does no I/O. The _application_ layer holds the use cases:
-running a simulation, running a benchmark, generating graphs, and the
-catalog of supported algorithm and queue combinations. The _API_ layer maps
-HTTP requests to these use cases, validates the input and turns results into
-JSON. It uses cpp-httplib @httplib as the HTTP server and nlohmann/json
-@nlohmann-json for JSON.
+it. The _domain_ layer holds the graph, the algorithms and the queues and
+does no I/O. The _application_ layer runs simulations and benchmarks and
+generates graphs. The _API_ layer validates requests and turns results into
+JSON, using cpp-httplib @httplib and nlohmann/json @nlohmann-json.
 
-The algorithms are C++ templates over the priority queue, so that every
-queue operation can be inlined into the algorithm's loop. A benchmark
-measures the algorithm together with its queue, and a virtual call per queue
-operation would distort the comparison. At the same time, the API must
-choose the algorithm and the queue at run time. Each template instantiation
-therefore also implements a small virtual interface `IAlgorithm` (run,
-distances, predecessors), and a factory maps the runtime choice to the
-concrete instantiation. The virtual call happens once per run, not once per
-operation.
+== Interchangeable Priority Queues
 
-== Graph Representation and Generators
-#outline-note[
-  - Adjacency list packed into CSR; why (locality, helped both algorithms).
-  - Generator families (random, grid, complete), integer vs. float
-    weights, deterministic seeds.
-]
+Every algorithm is written once, generic over its priority queue, so it can
+run with any of the three queues: our binary heap and the Boost binary and
+Fibonacci heaps @boost-heap. The queue is a compile-time parameter, so its
+operations are inlined into the algorithm's loop, and a benchmark measures
+the queue itself rather than the cost of calling it. The user picks the
+algorithm and the queue at run time, and a factory maps that choice to the
+matching compiled variant; this costs one virtual call per run, not one per
+queue operation. In Duan et al.'s algorithm the chosen queue serves only the
+base case; the structure $D$ is fixed (@sec:impl-duan).
 
-The graph is built as an adjacency list and then packed into compressed
-sparse row (CSR) form: one array with all edges, sorted by their tail, and
-one array of offsets. The edges of a vertex are then a contiguous slice,
-reached with one memory access instead of two (the list header and its
-separately allocated buffer). Profiling showed that 12.7 % of the
-last-level cache misses of Duan et al.'s algorithm came from these headers;
-switching to CSR made Dijkstra 8–12 % and Duan et al. 3–10 % faster.
+== Stepped and Benchmark Versions
 
-The generator creates three families of graphs, all reproducible from a
-seed:
-- *random*: a random spanning tree rooted at vertex $0$, so that every
-  vertex is reachable from the source, plus uniformly random edges up to the
-  requested average out-degree;
-- *grid*: a $sqrt(n) times sqrt(n)$ lattice with edges in both directions,
-  which resembles a road network with a large diameter;
-- *complete*: every ordered pair of vertices is an edge, the densest case.
+The visualizer needs every step of a run, a benchmark needs the shortest
+possible run time. Each algorithm therefore runs in two modes. The stepped
+mode records an event for every step (a vertex extracted, an edge relaxed, a
+recursive call started, a batch pulled), and the backend returns the whole
+sequence, which the UI plays forwards and backwards. The benchmark mode runs
+the same algorithm in a tight loop; the event code is removed at compile
+time, so it costs nothing. Dijkstra's two modes share one class and its
+relaxation code. Duan et al.'s algorithm has two implementations: a readable
+one with plain containers (a `std::map` as $D$) that records the steps, and
+an optimized one for benchmarks. Tests check that both compute the same
+distances.
 
-Weights are drawn uniformly from $[1, 100]$, either as integers or as reals.
-Integer weights produce many vertices with equal distances, which matters
-for Duan et al.'s algorithm (@sec:impl-duan).
+== Graph Representation
 
-== Dijkstra and the Priority Queues
-#outline-note[
-  - The `PriorityQueue` concept as the shared contract.
-  - Custom binary heap: concrete optimizations and their measured effect.
-  - Boost binary and Fibonacci heap wrappers.
-  - Two execution paths: step-by-step state machine for visualization,
-    tight `runFast()` loop for benchmarks.
-]
+A graph is built as an adjacency list and then packed into compressed sparse
+row (CSR) form: one array with all edges, sorted by their tail, and one
+array of offsets. The edges leaving a vertex are then a contiguous slice of
+memory, reached with a single access. This made Dijkstra 8–12 % and Duan
+et al. 3–10 % faster. Undirected graphs store every edge in both directions.
 
-All queues satisfy one C++20 concept, `PriorityQueue`: `push` returns a
-handle, `pop` returns the minimum, `decreaseKey` takes a handle and a new
-key, and `clear` empties the queue. Dijkstra's algorithm is written once
-against this concept. The Boost heaps are wrapped in thin adapters; because
-Boost's heaps are max-heaps, the adapters use a comparator with `>`.
+Generated graphs are reproducible from a seed. A _random_ graph is a random
+spanning tree rooted at vertex $0$, so that every vertex is reachable, plus
+uniformly random edges up to the requested average out-degree. A _grid_ is a
+$sqrt(n) times sqrt(n)$ lattice with edges in both directions, which
+resembles a road network. A _complete_ graph has every ordered pair of
+vertices as an edge. Weights are uniform in $[1, 100]$, either integers or
+reals; integer weights produce many equal distances, which matters for
+Duan et al.'s algorithm (@sec:impl-duan).
 
-Dijkstra's algorithm inserts a vertex only when it is first reached and
-uses decrease-key afterwards, so the queue never holds more than one entry
-per vertex (@alg:dijkstra). The implementation has two execution paths that
-share the relaxation code. The visualizer uses a fine-grained state machine
-in which each step (extract a vertex, examine an edge, relax it, settle a
-vertex) emits one event. Benchmarks use `runFast()`, a tight loop with no
-events. Event emission is a template parameter: for benchmarks it is a type
-whose `enabled` flag is `false`, and `if constexpr` removes all event code
-at compile time.
+== Our Binary Heap <sec:impl-heap>
+
+Our heap is a binary heap stored implicitly in one array of (vertex, key)
+pairs. A second array, indexed by vertex, holds each vertex's position in
+the heap, so decrease-key finds its element directly and the vertex id
+serves as the handle. Sifting moves a "hole" through the heap and writes the
+moving element once at the end instead of swapping it at every level, and
+clearing the heap keeps its memory, so repeated runs allocate nothing.
+
+It is faster than the Boost heaps because everything it touches lies in two
+flat arrays. To support decrease-key, Boost's mutable binary heap keeps its
+elements in separately allocated nodes reached through handles, and the
+Fibonacci heap allocates a node per insertion and links its trees through
+pointers. On large graphs every such indirection is a potential cache miss,
+while the top levels of our array stay in the cache. @sec:e-queues measures
+the difference.
 
 == Duan et al. <sec:impl-duan>
 
-Duan et al.'s algorithm exists in two implementations that make the same
-decisions. `Duan<Q>` is the fast one that benchmarks run. `SteppedDuan` is
-a readable version with plain containers (a `std::map` as $D$) that records
-every step of the recursion for the visualizer. We made sure, that tests check
-both compute the same distances. In both, the template parameter `Q` is the
-heap of the base case only. The $D$ structure is not interchangeable.
-
-*Recursion and memory.* At most one call per level is active at any time.
-Each level therefore owns one preallocated $D$ and its scratch buffers, and
-a call only resets them. With $n = 10^6$ the recursion has
-$L = 3$ levels ($k = 2$, $t = 7$), so this costs a few arrays of size $n$.
+*Recursion and memory.* At most one call per level is active at a time, so
+each level owns one preallocated $D$ and its scratch buffers, which a call
+only resets. The vertex sets that the algorithm repeatedly builds and
+discards ($W$, one Bellman–Ford round, one base case) are stored as epoch
+stamps: a vertex is in a set when its stamp equals the current epoch, so
+emptying the set only increments the epoch.
 
 *The queue $D$.* Our `BatchQueue` follows Lemma 3.3 of @duan2025. Blocks
 created by BatchPrepend form a sequence $D_0$; blocks filled by Insert form
@@ -471,55 +437,35 @@ selection has a much larger constant factor.
 *Ties.* The paper assumes that all path lengths are distinct. Taken
 literally, the algorithm can loop forever when they are not: a base case
 whose source shares its distance with other vertices returns an empty set,
-and the source is prepended again and again. We never split a group of
-equal keys: Pull returns all keys equal to the largest one it takes, the
-base case settles whole groups, and all bounds are strict. A second
-consequence of ties is that tight edges form a DAG rather than a forest, so
-a vertex can count towards the trees of several sources in FindPivots. This
-only adds pivots and keeps the algorithm correct, but the bound
-$|P| <= |W| slash k$ may be exceeded. Ties also made the median split
-lopsided: with integer weights, a block full of equal keys could not be
-split at all, and was re-split on almost every insert. A split now puts the
-group of keys equal to the median on the side that balances better, and
-delays the next attempt when the result is still lopsided. This was the
-largest single optimization (32 % faster on integer weights).
+and the source is prepended again and again. We therefore never split a
+group of equal keys: Pull returns all keys equal to the largest one it
+takes, the base case settles whole groups, and all bounds are strict. Ties
+also make the tight edges a DAG rather than a forest, so FindPivots may
+choose more than $|W| slash k$ pivots, which costs time but not
+correctness. Finally, a block full of equal keys cannot be split at its
+median, so a split puts the keys equal to the median on the side that
+balances better. This was our largest single optimization (32 % faster on
+integer weights).
 
 *Stale entries.* When a lower level improves a vertex's distance, an upper
 level's $D$ may still hold the vertex with its old key. Like the paper, we
 leave such entries in place. A vertex that has been settled is marked with a
 1-bit flag, and Pull drops marked vertices from its batch.
 
-*Sets in $O(1)$.* The algorithm repeatedly builds and discards vertex sets:
-$W$, the vertices of one Bellman–Ford round, the vertices of one base case.
-We stamp each vertex with an epoch number; a vertex is in the set when its
-stamp equals the current epoch, and incrementing the epoch empties the set.
-The stamps, the distance and the predecessor of a vertex share one 32-byte
-record, so a relaxation touches a single cache line per vertex.
-
-*Constant degree.* We do not apply the constant-degree transformation. Such
-a transformation would multiply the number off vertices by the average degree,
-which would affect the memory cost significantly, reduce the maximum supported
-graph size and would make the algorithm slower in practice. This doesn't affect
-correctness as described by @duan2025.
+*Constant degree.* We do not apply the constant-degree transformation. It
+would multiply the number of vertices by the average degree, which would
+raise the memory cost, reduce the largest graph we can process and make the
+algorithm slower in practice. As @duan2025 describe, the algorithm stays
+correct without it.
 
 == Correctness
-#outline-note[
-  - Unit tests per component; every benchmark checks all variants against
-    the reference distances.
-  - Forcing deep recursion on small graphs with small $k$, $t$.
-]
 
-The backend has unit tests (GoogleTest @googletest) for the heap, the
-`BatchQueue`, both algorithms, the services and the API. On small graphs
-the default parameters barely recurse, so the tests also run with small
-parameters such as $k = 2$, $t = 1$, which force many levels, early stops
-and FindPivots overflows. They compare Duan et al.'s distances with
-Dijkstra's on random, grid and complete graphs, directed and undirected,
-with real weights and with integer weights from ${0, dots, 3}$, which create
-many equal distances and zero-weight cycles. Further tests check that the
-fast and the readable implementation agree with all three heaps. Every
-benchmark run also compares the distances of all variants with the first
-variant and reports any mismatch.
+Every component of the backend has unit tests (GoogleTest @googletest): the
+queues, both algorithms, the services and the API. On many generated graphs,
+the algorithm tests check that the distances match the reference and that
+the predecessors form a valid shortest-path tree: every predecessor edge
+exists and is tight, and following the predecessors leads back to the
+source.
 
 = User Guide <sec:guide>
 #outline-note[
