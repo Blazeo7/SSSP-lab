@@ -930,18 +930,15 @@ Dijkstra by up to 18 % on large random graphs with real weights.
 
 = Use of AI Tools
 
-Following the rules of Brno University of Technology on the use of AI,
-we declare that we used Claude Code (Anthropic), an AI coding
-assistant, during the whole project. We used it for parts of the backend
-and its tests, most of the frontend, the benchmark and measurement tools,
-the architecture diagram, and drafts of parts of this text. Commits that it
-helped to write list it as a co-author in the repository history. We
-reviewed every change. All code had to pass the unit tests, and every
-benchmark compares the distances of all variants. We measured each
-performance claim with the scripts in `tools/`, and we checked the numbers
-in this text against the result files in `docs/benchmarks/` and
-`docs/data/`. The design decisions, the choice of experiments and the
-conclusions are our own.
+Following the rules of Brno University of Technology on the use of AI, we
+declare that we used Claude Code (Anthropic), an AI coding assistant, during
+the whole project. We used it for parts of the backend and its tests, most of
+the frontend, the benchmark and measurement tools, the architecture diagram,
+and drafts of parts of this text. We reviewed every change. All code had to
+pass the unit tests, and every benchmark compares the distances of all
+variants. We hand measured each performance claim with the checked the numbers
+in this text against the result. The design decisions, the choice of
+experiments, optimizations, research and the conclusions are our own.
 
 = Sources and Libraries
 
