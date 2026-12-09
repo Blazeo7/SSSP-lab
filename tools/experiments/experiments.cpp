@@ -3,7 +3,7 @@
 // docs/data/. Same method as tools/speed/bench.cpp: one warm-up runFast(), then `runs` timed runs,
 // median in ms. Prints CSV.
 //
-//   experiments params|twolevel [runs]
+//   experiments params|twolevel|dense [runs]
 //
 // Build and run with tools/experiments/run.sh.
 
@@ -89,6 +89,36 @@ int main(int argc, char** argv) {
         std::printf("%s,%d,%.2f,%.2f,%d,%d,%.2f,%d\n", names[f], n, a, b, defaults.k, defaults.t, c, t2);
         std::fflush(stdout);
       }
+    }
+  } else if (mode == "dense") {
+    // Denser graphs than the UI's density benchmark: random graphs up to degree 1024 and larger
+    // complete graphs, real weights, both with our heap.
+    std::printf("family,n,degree,m,dijkstra_ms,duan_ms,ratio,levels\n");
+    struct Point {
+      sp::GraphGeneratorType type;
+      int n;
+      int degree;
+    };
+    std::vector<Point> points;
+    for (const int d : {4, 16, 64, 256, 1024}) points.push_back({sp::GraphGeneratorType::Random, 100'000, d});
+    for (const int d : {4, 16, 64, 128}) points.push_back({sp::GraphGeneratorType::Random, 1'000'000, d});
+    for (const int n : {1000, 2000, 4000, 8000}) points.push_back({sp::GraphGeneratorType::Complete, n, n - 1});
+    for (const auto& point : points) {
+      sp::GeneratorConfig config;
+      config.type = point.type;
+      config.vertex_count = point.n;
+      config.average_degree = point.degree;
+      config.integer_weights = false;
+      std::size_t m = 0;
+      const auto graph = build(config, m);
+      sp::Dijkstra<Custom> reference(graph, Custom{}, sp::NullCommandSink{}, 0);
+      sp::Duan<Custom> duan(graph, Custom{}, 0, sp::DuanParameters::forVertexCount(point.n));
+      const double a = medianMs(reference), b = medianMs(duan);
+      check(reference.distances(), duan.distances());
+      const bool complete = point.type == sp::GraphGeneratorType::Complete;
+      std::printf("%s,%d,%d,%zu,%.2f,%.2f,%.2f,%d\n", complete ? "complete" : "random", point.n,
+                  point.degree, m, a, b, b / a, duan.levels());
+      std::fflush(stdout);
     }
   } else if (mode == "params") {
     // random graph, float weights, n = 10^6; Dijkstra (custom) is the reference
