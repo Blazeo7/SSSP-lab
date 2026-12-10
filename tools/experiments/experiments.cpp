@@ -3,7 +3,7 @@
 // docs/data/. Same method as tools/speed/bench.cpp: one warm-up runFast(), then `runs` timed runs,
 // median in ms. Prints CSV.
 //
-//   experiments params|twolevel [runs]
+//   experiments params|twolevel|large [runs]
 //
 // Build and run with tools/experiments/run.sh.
 
@@ -19,11 +19,15 @@
 #include "application/graphs/GraphGenerator.hpp"
 #include "domain/algorithms/dijkstra/Dijkstra.hpp"
 #include "domain/algorithms/duan/Duan.hpp"
+#include "domain/priority_queue/BoostBinaryHeap.hpp"
+#include "domain/priority_queue/BoostFibonacciHeap.hpp"
 #include "domain/priority_queue/CustomBinaryHeap.hpp"
 
 namespace {
 
 using Custom = sp::CustomBinaryHeap<sp::QueueEntry, sp::QueueEntryCompare>;
+using Binary = sp::BoostBinaryHeap<sp::QueueEntry, sp::QueueEntryCompare>;
+using Fibonacci = sp::BoostFibonacciHeap<sp::QueueEntry, sp::QueueEntryCompare>;
 
 int runs = 5;
 
@@ -63,6 +67,7 @@ void check(const std::vector<double>& a, const std::vector<double>& b) {
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "params";
+  if (mode == "large") runs = 10;  // as many as the Benchmark-view runs
   if (argc > 2) runs = std::atoi(argv[2]);
 
   if (mode == "twolevel") {
@@ -89,6 +94,56 @@ int main(int argc, char** argv) {
         std::printf("%s,%d,%.2f,%.2f,%d,%d,%.2f,%d\n", names[f], n, a, b, defaults.k, defaults.t, c, t2);
         std::fflush(stdout);
       }
+    }
+  } else if (mode == "large") {
+    // The size sweep continued past the API's limit of 5*10^6 vertices: all six variants, defaults.
+    std::printf("family,n,m,levels,dijkstra_custom_ms,dijkstra_binary_ms,dijkstra_fibonacci_ms,"
+                "duan_custom_ms,duan_binary_ms,duan_fibonacci_ms\n");
+    for (int f = 0; f < 3; ++f) {
+      sp::GeneratorConfig config;
+      config.vertex_count = 10'000'000;
+      if (f == 1) config.integer_weights = false;
+      if (f == 2) config.type = sp::GraphGeneratorType::Grid;
+      std::size_t m = 0;
+      const auto graph = build(config, m);
+      double ms[6];
+      int levels = 0;
+      std::vector<double> reference;
+      {
+        sp::Dijkstra<Custom> a(graph, Custom{}, sp::NullCommandSink{}, 0);
+        ms[0] = medianMs(a);
+        reference = a.distances();
+      }
+      {
+        sp::Dijkstra<Binary> a(graph, Binary{}, sp::NullCommandSink{}, 0);
+        ms[1] = medianMs(a);
+        check(reference, a.distances());
+      }
+      {
+        sp::Dijkstra<Fibonacci> a(graph, Fibonacci{}, sp::NullCommandSink{}, 0);
+        ms[2] = medianMs(a);
+        check(reference, a.distances());
+      }
+      {
+        sp::Duan<Custom> a(graph, Custom{}, 0);
+        ms[3] = medianMs(a);
+        levels = a.levels();
+        check(reference, a.distances());
+      }
+      {
+        sp::Duan<Binary> a(graph, Binary{}, 0);
+        ms[4] = medianMs(a);
+        check(reference, a.distances());
+      }
+      {
+        sp::Duan<Fibonacci> a(graph, Fibonacci{}, 0);
+        ms[5] = medianMs(a);
+        check(reference, a.distances());
+      }
+      const char* names[] = {"random_int", "random_float", "grid"};
+      std::printf("%s,%d,%zu,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n", names[f], config.vertex_count, m, levels,
+                  ms[0], ms[1], ms[2], ms[3], ms[4], ms[5]);
+      std::fflush(stdout);
     }
   } else if (mode == "params") {
     // random graph, float weights, n = 10^6; Dijkstra (custom) is the reference

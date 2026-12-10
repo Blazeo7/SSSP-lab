@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the documentation experiments and writes docs/data/<mode>.csv.
 #
-#   tools/experiments/run.sh [mode...]     # defaults: params twolevel
+#   tools/experiments/run.sh [mode...]     # modes: params twolevel large; defaults: params twolevel
 #
 # Builds experiments.cpp with the working tree's backend sources at -O3 and runs it pinned to the
 # last CPU, as tools/speed/measure.sh does. Don't run anything else while it measures.
