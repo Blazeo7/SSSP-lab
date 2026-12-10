@@ -16,8 +16,6 @@
         "aarch64-linux"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system} system);
-      backendPort = 8080;
-      frontendPort = 5173;
     in
     {
       packages = forAllSystems (
@@ -71,14 +69,15 @@
           '';
 
           serveFrontend = pkgs.writeShellScriptBin "sssp-lab-frontend" ''
-            exec ${pkgs.python3}/bin/python3 -u -m http.server ${builtins.toString frontendPort} --bind 0.0.0.0 -d ${frontend}
+            exec ${pkgs.python3}/bin/python3 -u ${./tools/serve_frontend.py} --dir ${frontend} "$@"
           '';
 
           processCompose = pkgs.writeText "process-compose.yaml" (
             builtins.toJSON {
               version = "0.5";
               processes = {
-                backend.command = "${backend}/bin/shortest_path_backend --port ${builtins.toString backendPort}";
+                # Both read their addresses from the SP_* variables that sssp-lab exports.
+                backend.command = "${backend}/bin/shortest_path_backend";
                 frontend.command = "${serveFrontend}/bin/sssp-lab-frontend";
               };
             }
@@ -89,7 +88,35 @@
 
           # process-compose's own API server defaults to port 8080, which the backend uses.
           default = pkgs.writeShellScriptBin "sssp-lab" ''
-            exec ${pkgs.process-compose}/bin/process-compose up --no-server --config ${processCompose} "$@"
+            usage() {
+              cat <<EOF
+            Usage: sssp-lab [OPTIONS] [PROCESS-COMPOSE ARGS]
+              --backend-host HOST   API bind address (default 127.0.0.1)
+              --backend-port PORT   API port (default 8080)
+              --frontend-host HOST  UI bind address (default 0.0.0.0)
+              --frontend-port PORT  UI port (default 5173)
+              --api-url URL         API address the browser uses
+                                    (default http://<UI host in the browser>:<backend port>/api)
+            Other arguments go to 'process-compose up', e.g. -t=false to run without the TUI.
+            EOF
+            }
+
+            args=()
+            while (($#)); do
+              case "$1" in
+                -h | --help) usage; exit 0 ;;
+                --backend-host | --backend-port | --frontend-host | --frontend-port | --api-url)
+                  if (($# < 2)); then echo "sssp-lab: $1 needs a value" >&2; exit 2; fi ;;&
+                --backend-host) export SP_HOST="$2"; shift 2 ;;
+                --backend-port) export SP_PORT="$2"; shift 2 ;;
+                --frontend-host) export SP_FRONTEND_HOST="$2"; shift 2 ;;
+                --frontend-port) export SP_FRONTEND_PORT="$2"; shift 2 ;;
+                --api-url) export SP_API_URL="$2"; shift 2 ;;
+                *) args+=("$1"); shift ;;
+              esac
+            done
+
+            exec ${pkgs.process-compose}/bin/process-compose up --no-server --config ${processCompose} "''${args[@]}"
           '';
 
           test = pkgs.writeShellScriptBin "sssp-lab-test" ''
