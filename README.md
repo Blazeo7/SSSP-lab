@@ -27,7 +27,17 @@ python3 -m http.server 5173 -d frontend                 # UI at http://127.0.0.1
 nix run              # backend + UI under process-compose
 nix run .#test       # tests
 nix develop          # shell with CMake, Boost, Python and process-compose
+nix build .#appimage # the same launcher as one file that runs on Linux without Nix
 ```
+
+`nix build .#appimage` leaves the AppImage behind the `result` symlink. Copy it out with
+`cp -L result sssp-lab.AppImage`, then move that one file to any x86-64 Linux machine and run
+`./sssp-lab.AppImage`. It needs unprivileged user namespaces; without FUSE, add `--appimage-extract-and-run`.
+
+The launcher (`nix run -- …` or `./sssp-lab.AppImage …`) takes `--backend-host`, `--backend-port`,
+`--frontend-host`, `--frontend-port` and `--api-url`; `--help` lists the defaults. Other arguments go to
+process-compose, e.g. `-t=false` runs without its TUI. The UI calls the API on the host it was loaded
+from, so `--backend-host 0.0.0.0` makes both reachable from other machines.
 
 ## Visualize
 

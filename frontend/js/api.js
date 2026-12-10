@@ -1,11 +1,18 @@
 // Thin client for the C++ REST backend (see backend/architecture.md).
 
-const DEFAULT_BASE = 'http://127.0.0.1:8080/api';
 const STORAGE_KEY = 'sp.apiBase';
+
+// The server's config.js picks the default; see tools/serve_frontend.py.
+function defaultBase() {
+  const { apiBase, apiPort } = window.spConfig ?? {};
+  if (apiBase) return apiBase;
+  if (apiPort) return `http://${location.hostname}:${apiPort}/api`;
+  return 'http://127.0.0.1:8080/api';
+}
 
 export function apiBase() {
   const fromQuery = new URLSearchParams(location.search).get('api');
-  return (fromQuery || localStorage.getItem(STORAGE_KEY) || DEFAULT_BASE).replace(/\/+$/, '');
+  return (fromQuery || localStorage.getItem(STORAGE_KEY) || defaultBase()).replace(/\/+$/, '');
 }
 
 export function setApiBase(url) {
