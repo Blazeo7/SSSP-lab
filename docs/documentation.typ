@@ -495,7 +495,8 @@ charts exported by the Benchmark view. To repeat a run, load its parameter
 file into the application. The
 parameter experiment in @sec:e-params needs Duan et al.'s $k$ and $t$,
 which the benchmark API does not offer. So it ran in a small program that
-uses the same code.
+uses the same code. The same program also continued the size sweep to
+$10^7$ vertices, past the API's limit of $5 dot 10^6$.
 
 All measurements in this section ran in one session on one laptop with an
 AMD Ryzen 7 7735HS (8 cores, 16 threads, up to 4.8 GHz, 16 MB L3 cache)
@@ -573,7 +574,7 @@ even there it is $1.15$--$1.23$ times slower than our heap for $n >= 1000$
     [grid], [$3 dot 10^6$], [559], [1.03], [1.44],
     [complete], [$2000$], [4.7], [1.02], [1.15],
   ),
-  caption: [Dijkstra's algorithm: median time with our heap, and the Boost heaps relative to it],
+  caption: [Dijkstra's algorithm: median time with our heap, and the Boost heaps relative to it. Random graphs and grids have average out-degree 4, so $m approx 4 n$; complete graphs have $m = n(n-1)$],
 ) <tab:queues>
 
 == Experiment 2: Dijkstra vs. Duan et al. by Graph Size
@@ -582,7 +583,7 @@ even there it is $1.15$--$1.23$ times slower than our heap for $n >= 1000$
 graphs with $10^4$ to $3 dot 10^6$ vertices. @tab:scaling compares
 Dijkstra's algorithm and Duan et al.'s algorithm, both with our heap. On
 random graphs from $10^5$ vertices on, the two algorithms are close. With
-real weights, Duan et al.'s algorithm is between 8 % _faster_ and 1 %
+real weights, Duan et al.'s algorithm is between 9 % _faster_ and 1 %
 slower. With integer weights, it is 13 % faster at $9.6 dot 10^5$
 vertices, but 17 % slower at $10^5$ and 12 % slower at $3 dot 10^6$. On
 grids, it is slower at every size, by 15–64 %. On the smallest graphs it is
@@ -598,21 +599,21 @@ almost on top of each other.
   image("benchmarks/scaling-random-int.svg", width: 100%),
   placement: top,
   scope: "parent",
-  caption: [Median running time on random graphs with integer weights, logarithmic $x$-axis. Exported from the Benchmark view.],
+  caption: [Median running time on random graphs (average out-degree 4) with integer weights, logarithmic $x$-axis. Exported from the Benchmark view.],
 ) <fig:scaling-random-int>
 
 #figure(
   image("benchmarks/scaling-random-float.svg", width: 100%),
   placement: top,
   scope: "parent",
-  caption: [Median running time on random graphs with real weights. Exported from the Benchmark view.],
+  caption: [Median running time on random graphs (average out-degree 4) with real weights. Exported from the Benchmark view.],
 ) <fig:scaling-random-float>
 
 #figure(
   image("benchmarks/scaling-grid.svg", width: 100%),
   placement: top,
   scope: "parent",
-  caption: [Median running time on grids with integer weights. Exported from the Benchmark view.],
+  caption: [Median running time on grids (edges in both directions, $m approx 4 n$) with integer weights. Exported from the Benchmark view.],
 ) <fig:scaling-grid>
 
 #figure(
@@ -625,19 +626,22 @@ almost on top of each other.
     [$3.1 dot 10^5$], [113], [115], [1.02], [4],
     [$9.6 dot 10^5$], [478], [414], [0.87], [3],
     [$3 dot 10^6$], [1679], [1875], [1.12], [4],
+    [$10^7$#super[a]], [6549], [6696], [1.02], [3],
     table.cell(colspan: 5, align: center)[_random, real weights_],
     [$9.8 dot 10^4$], [19.3], [19.5], [1.01], [3],
     [$3.1 dot 10^5$], [124], [120], [0.96], [4],
     [$9.6 dot 10^5$], [552], [509], [0.92], [3],
     [$3 dot 10^6$], [1873], [1892], [1.01], [4],
+    [$10^7$#super[a]], [7691], [6997], [0.91], [3],
     table.cell(colspan: 5, align: center)[_grid, integer weights_],
     [$9.8 dot 10^4$], [11.0], [18.0], [1.64], [3],
     [$3.1 dot 10^5$], [47.9], [72.0], [1.50], [4],
     [$9.6 dot 10^5$], [167], [191], [1.15], [3],
     [$3 dot 10^6$], [559], [801], [1.43], [4],
+    [$10^7$#super[a]], [2137], [2585], [1.21], [3],
   ),
   placement: auto,
-  caption: [Dijkstra vs. Duan et al. (both with our heap) by graph size; $L$ is the recursion depth],
+  caption: [Dijkstra vs. Duan et al. (both with our heap) by graph size; $L$ is the recursion depth. Both graph families have average out-degree 4, so $m approx 4 n$. #super[a]Past the API's limit, measured with `tools/experiments` (same method)],
 ) <tab:scaling>
 
 If the theory described the running time well, the ratio Duan / Dijkstra
@@ -651,7 +655,14 @@ $L = ceil(ceil(log_2 n) slash t)$ grows from three to four levels. Every
 level relaxes the edges of the vertices that pass through it again, and one
 more level costs more than the slowly growing $log n$ of Dijkstra's heap.
 At $3.1 dot 10^5$ vertices, which also has four levels, the effect is
-smaller than the noise.
+smaller than the noise. Because $t$ is rounded down and $L$ up (both with
+$log_2$), $L$ does not grow steadily with $n$: it is 4 for
+$2^18 < n < 2^18.5$ and for $2^21 < n < 2^22.6$, and 3 for the sizes
+around them. At $10^7$ vertices, $t$ grows to 8 and the
+recursion has three levels again. There, the ratio falls again in all three
+families, to $1.02$, $0.91$ and $1.21$ (@tab:scaling). This supports the
+explanation: the ratio follows the number of levels, not the size of the
+graph.
 
 If we divide the times by the theoretical bounds, we see that the bounds
 do not describe the running time either. On grids from $3 dot 10^5$
@@ -741,7 +752,7 @@ Dijkstra's algorithm takes 563 ms on the same graph.
     [4], [659], [614], [508], [438], [390], [5623],
     [6], [673], [619], [546], [451], [423], [10812],
   ),
-  caption: [Duan et al. in ms for various $k$ and $t$; random graph, $n = 10^6$, real weights. Bold: the paper's defaults. Dijkstra: 563 ms],
+  caption: [Duan et al. in ms for various $k$ and $t$; random graph, $n = 10^6$, average out-degree 4, real weights. Bold: the paper's defaults. Dijkstra: 563 ms],
 ) <tab:params>
 
 We see three effects. First, $k = 1$ is much slower than all other values.
@@ -780,7 +791,7 @@ vertices two levels make it even slower than the defaults.
     [grid], [$10^6$], [174], [199], [230],
     [grid], [$3 dot 10^6$], [554], [778], [759],
   ),
-  caption: [Duan et al. with the default parameters and with $t = ceil(ceil(log_2 n) slash 2)$, which gives $L = 2$ ($k$ unchanged); times in ms. Bold: more than 5 % faster than Dijkstra],
+  caption: [Duan et al. with the default parameters and with $t = ceil(ceil(log_2 n) slash 2)$, which gives $L = 2$ ($k$ unchanged); times in ms; average out-degree 4, so $m approx 4 n$. Bold: more than 5 % faster than Dijkstra],
 ) <tab:twolevel>
 
 This result must be read carefully. It does not confirm the theoretical
@@ -812,7 +823,7 @@ the same Dijkstra baseline.
     [\+ four cache-layout steps#super[a]], [495], [0.96],
     [\+ CSR adjacency#super[b]], [441], [0.87],
   ),
-  caption: [Optimization steps; random graph, $n = 10^6$, integer weights. #super[a]7 % together; no single step beyond the noise. #super[b]Dijkstra also became 1 % faster here and 13 % faster on the grid],
+  caption: [Optimization steps; random graph, $n = 10^6$, average out-degree 4, integer weights. #super[a]7 % together; no single step beyond the noise. #super[b]Dijkstra also became 1 % faster here and 13 % faster on the grid],
 ) <tab:progress>
 
 The two big steps changed the algorithm itself. FindPivots reduced the
@@ -844,7 +855,7 @@ algorithm waits for the previous extract-min. We did not measure this.
     [Dijkstra], [729 M], [9.2 M], [12.3 M],
     [Duan], [798 M], [15.3 M], [11.9 M],
   ),
-  caption: [Callgrind with cache simulation (16 MB L3, as on our machine), one run, random graph, $n = 10^6$, integer weights (before CSR); LL misses are data read misses],
+  caption: [Callgrind with cache simulation (16 MB L3, as on our machine), one run, random graph, $n = 10^6$, average out-degree 4, integer weights (before CSR); LL misses are data read misses],
 ) <tab:callgrind>
 
 Most of these misses come from relaxations. In one run, Duan et al.'s
@@ -872,7 +883,8 @@ that is not in the cache. We did not count comparisons directly.
 *Is the speedup real?* In theory, yes, because the result is a proof. In
 our experiments with the paper's parameters, it depends on the graph and on
 the machine. On our machine, Duan et al.'s algorithm is level with
-Dijkstra's algorithm with a good binary heap on sparse random graphs from
+Dijkstra's algorithm with a good binary heap on sparse random graphs
+(average out-degree 4) from
 $10^5$ vertices on: between 13 % faster and 17 % slower. It is 15–64 %
 slower on grids, and up to five times slower on dense graphs. The ratio
 does not move steadily towards a point where the new algorithm wins. It
@@ -882,9 +894,9 @@ a fourth level.
 
 *The machine matters.* We first ran the same experiments, with the same
 code and compiler, on an Intel Core i7-11370H laptop with a 12 MB L3 cache.
-There, Duan et al.'s algorithm was slower on every graph: 15–27 % on sparse
-random graphs with real weights, 43–92 % on grids, and up to $3.3$ times on
-complete graphs. Its best configuration, with two levels, was 15–18 % faster
+There, Duan et al.'s algorithm was slower on every graph (@tab:machines):
+11–36 % on sparse random graphs with integer weights, 15–27 % with real
+weights, 43–92 % on grids, and up to $3.3$ times on complete graphs. Its best configuration, with two levels, was 15–18 % faster
 than Dijkstra on large random graphs with real weights, against 34–36 % on
 our machine. Dijkstra's algorithm runs
 about 20 % faster on our machine than on the Intel laptop, but Duan et
@@ -941,10 +953,28 @@ implementation of Duan et al.'s algorithm took a few weeks.
 We implemented Dijkstra's algorithm with three priority queues and the new
 algorithm of Duan et al., which breaks the sorting barrier for directed
 SSSP. With the parameters from the paper, the new algorithm was level with
-Dijkstra's algorithm with our binary heap on sparse random graphs (between
+Dijkstra's algorithm with our binary heap on sparse random graphs with
+average out-degree 4 (between
 13 % faster and 17 % slower from $10^5$ vertices on), 15–64 % slower on
 grids, and up to five times slower on dense graphs. On a second machine
-with a smaller cache, it was slower on every graph. Against a library heap,
+with a smaller cache, it was slower on every graph (@tab:machines).
+
+#figure(
+  table(
+    columns: 3,
+    align: (left, right, right),
+    table.header[Graph][Intel i7 \ 12 MB L3][Ryzen 7 \ 16 MB L3],
+    [random, degree 4, integer weights], [1.11–1.36], [0.87–1.17],
+    [random, degree 4, real weights], [1.15–1.27], [0.92–1.01],
+    [grid], [1.43–1.92], [1.15–1.64],
+    [random, degree 8–64#super[a]], [1.32–2.02], [1.11–1.88],
+    [complete#super[b]], [2.21–3.34], [2.84–4.88],
+    [random, degree 4, two levels#super[c]], [0.82–1.06], [0.64–0.90],
+  ),
+  caption: [Duan / Dijkstra (both with our heap) on the two machines, same code; below 1, Duan et al.'s algorithm is faster. Paper's parameters, $n = 10^5$ to $3 dot 10^6$, average out-degree 4, so $m approx 4 n$, unless marked. #super[a]$n = 10^5$, real weights. #super[b]$n = 250$ to $2000$. #super[c]$L = 2$, $n = 10^6$ and $3 dot 10^6$, integer and real weights],
+) <tab:machines>
+
+Against a library heap,
 it wins much more often: against both Boost heaps on random graphs. The
 theoretical gain of $log^(1 slash 3) n < 3$ is of the same size as the
 constant factors caused by repeated relaxations that miss the cache, so the
