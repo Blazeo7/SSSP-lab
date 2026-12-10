@@ -25,16 +25,16 @@ Duan with our custom heap, in ms (lower is better). The ratio is Duan / Dijkstra
 
 | # | Step | Revision | Random, int | Random, float | Grid | Ratio |
 |---|---|---|---|---|---|---|
-| 1 | Divide and conquer only, heap as D | `6441419` | 1386 | 1638 | 380 | 2.04× |
-| 2 | + FindPivots | `8a58f21` | 911 | 971 | 313 | 1.33× |
-| 3 | + `BatchQueue` as D (first version) | `0b00f73` | 1162 | 816 | 304 | 1.72× |
-| 4 | Balanced `BatchQueue` splits under ties | `5f244cd` | 792 | 831 | 284 | 1.17× |
-| 5 | Completion flag instead of erasing from every level | `5dc1c1d` | 782 | 804 | 272 | 1.16× |
-| 6 | Both epoch marks in one cache line | `de1b335` | 773 | 790 | 271 | 1.14× |
-| 7 | `BatchQueue` block lists in vectors | `51e6d2a` | 763 | 799 | 271 | 1.12× |
-| 8 | Shorter pivot search, W union via the flag | `5f86f15` | 767 | 782 | 271 | 1.14× |
-| 9 | Per-vertex state in one 32-byte record | `6793d2f` | 768 | 794 | 275 | 1.13× |
-| 10 | CSR adjacency (helps Dijkstra too) | `1f19246` | 745 | 752 | 248 | 1.19× |
+| 1 | Divide and conquer only, heap as D | `7bdd7c3` | 1386 | 1638 | 380 | 2.04× |
+| 2 | + FindPivots | `cc34b53` | 911 | 971 | 313 | 1.33× |
+| 3 | + `BatchQueue` as D (first version) | `dbcc091` | 1162 | 816 | 304 | 1.72× |
+| 4 | Balanced `BatchQueue` splits under ties | `8a0cfe4` | 792 | 831 | 284 | 1.17× |
+| 5 | Completion flag instead of erasing from every level | `52cbd77` | 782 | 804 | 272 | 1.16× |
+| 6 | Both epoch marks in one cache line | `920d397` | 773 | 790 | 271 | 1.14× |
+| 7 | `BatchQueue` block lists in vectors | `ad8c2fa` | 763 | 799 | 271 | 1.12× |
+| 8 | Shorter pivot search, W union via the flag | `9d1d3c3` | 767 | 782 | 271 | 1.14× |
+| 9 | Per-vertex state in one 32-byte record | `4f3b2f0` | 768 | 794 | 275 | 1.13× |
+| 10 | CSR adjacency (helps Dijkstra too) | `1cd1221` | 745 | 752 | 248 | 1.19× |
 
 Dijkstra (custom heap) measured in the same runs, steps 1–9: 674–686 ms (random, int), 708–757 ms (random, float), 174–190 ms (grid). From step 10 the graph is CSR, which made Dijkstra itself faster: 624, 652 and 162 ms. That's why the ratio rose in step 10 even though Duan got faster.
 
@@ -55,51 +55,85 @@ Duan with the Boost heaps, random graph with integer weights, in ms:
 
 From step 3 on, the heap is used only in the base case, so the three Duan variants converge.
 
+The revisions were renamed when the history was rewritten; the hashes in this file are the current ones (matched by commit subject).
+
+## Re-measured on AMD Ryzen 7 7735HS (2026-12-10)
+
+All ten revisions again, in one session with the same script, on an AMD Ryzen 7 7735HS (8 cores / 16 threads, up to 4.8 GHz, 16 MB L3), Linux, GCC 16. Duan with our custom heap, in ms; the ratio is Duan / Dijkstra on the random graph with integer weights.
+
+| # | Step | Revision | Random, int | Random, float | Grid | Ratio |
+|---|---|---|---|---|---|---|
+| 1 | Divide and conquer only, heap as D | `7bdd7c3` | 1142 | 1417 | 343 | 2.23× |
+| 2 | + FindPivots | `cc34b53` | 732 | 744 | 277 | 1.43× |
+| 3 | + `BatchQueue` as D (first version) | `dbcc091` | 751 | 543 | 234 | 1.46× |
+| 4 | Balanced `BatchQueue` splits under ties | `8a0cfe4` | 550 | 571 | 239 | 1.07× |
+| 5 | Completion flag instead of erasing from every level | `52cbd77` | 533 | 545 | 232 | 1.02× |
+| 6 | Both epoch marks in one cache line | `920d397` | 526 | 503 | 250 | 1.01× |
+| 7 | `BatchQueue` block lists in vectors | `ad8c2fa` | 516 | 502 | 223 | 1.00× |
+| 8 | Shorter pivot search, W union via the flag | `9d1d3c3` | 582 | 520 | 224 | 1.13× |
+| 9 | Per-vertex state in one 32-byte record | `4f3b2f0` | 495 | 468 | 214 | 0.96× |
+| 10 | CSR adjacency (helps Dijkstra too) | `1cd1221` | 441 | 434 | 211 | 0.87× |
+
+Dijkstra (custom heap) in the same runs, steps 1–9: 512–522 ms (random, int), 546–569 ms (random, float), 195–203 ms (grid); step 10 (CSR): 508, 543 and 173 ms. Step 8's 582 ms is probably noise: Duan with the Boost heaps took 529 and 539 ms in the same run.
+
+Duan with the Boost heaps, random graph with integer weights, in ms (binary / Fibonacci): 2151 / 2082, 1320 / 1303, 749 / 745, 558 / 546, 535 / 529, 523 / 529, 509 / 516, 529 / 539, 497 / 494, 443 / 446.
+
+The steps have the same effects as on the Intel laptop, but every ratio is lower. From step 9 on, Duan is faster than Dijkstra on both random graphs (13% with integer and 20% with float weights at step 10), and 22% slower on the grid. On this machine Dijkstra is about 20% faster than on the Intel laptop and Duan about 40% faster. We have not established why Duan gains more.
+
+Callgrind with cache simulation at step 9 (`4f3b2f0`, before CSR), one cold `runFast()` at 10⁶ vertices, random graph with integer weights, simulating this machine's 16 MB L3:
+
+| | Instructions | LL data read misses | Branch mispredicts |
+|---|---|---|---|
+| Dijkstra | 729 M | 9.2 M | 12.3 M |
+| Duan | 798 M | 15.3 M | 11.9 M |
+
+Duan does 9% more instructions and has 65% more last-level read misses, close to the Intel numbers below (8% and 51%). So the simulated miss counts do not explain why Duan does better on this machine. The simulation counts misses but not their latency or how much they overlap.
+
 ## Steps
 
-### 1. Divide and conquer only, heap as D (`6441419`)
+### 1. Divide and conquer only, heap as D (`7bdd7c3`)
 
 BMSSP recursion with P = S (no FindPivots), and each level's D is the swappable priority queue `Q`. Equal keys are never split across a batch (the paper assumes distinct path lengths).
 
 - **Why it is slow:** without pivots, every vertex goes through D on every level, and each level does a full heap insert/decrease-key and pop. That is roughly L ≈ 3 heap passes per vertex instead of Dijkstra's one, plus the recursion's bookkeeping.
 - **Boost heaps:** about 2× slower again, because D is used on every level and the Boost heaps carry per-handle overhead (the Fibonacci heap allocates a node per push).
 
-### 2. FindPivots (`8a58f21`)
+### 2. FindPivots (`cc34b53`)
 
 Each call runs k Bellman-Ford rounds from its sources and keeps only the sources that reach at least k vertices over tight edges.
 
 - **What improved:** only 0.1–8% of the sources stay pivots and enter D. Vertices with short trees are completed directly by the rounds and join U at the end of the call. Bellman-Ford rounds are plain edge relaxations, much cheaper than heap operations, so D handles far fewer vertices.
 - **What is left:** D is still a heap with decrease-key (on pivots, K and inserts). With Boost heaps that remains expensive.
 
-### 3. `BatchQueue` as D, first version (`0b00f73`)
+### 3. `BatchQueue` as D, first version (`dbcc091`)
 
 D became the paper's block-based structure (Lemma 3.3). `Q` drives only the base-case Dijkstra.
 
 - **What improved:** Duan with the Boost heaps got 35% faster (1755 → 1156), and float weights got 16% faster (971 → 816). Pull selects the M smallest entries with `nth_element` rather than doing M heap pops.
 - **What regressed:** integer weights got 28% slower (911 → 1162). Splitting a D1 block at its median put every key equal to the median on one side. With integer weights many vertices share a distance, so a split could be lopsided (say 5 / 124) or impossible (all keys equal). The block stayed near M entries and was split again, at O(M), on almost every insert. Measured: 56 entries moved through splits per insert, where the amortised analysis assumes about 2. With float weights it was 1.1, which is why only integer weights regressed.
 
-### 4. Balanced splits under ties (`5f244cd`)
+### 4. Balanced splits under ties (`8a0cfe4`)
 
 - **The fix:** a split puts the group of keys equal to the median on whichever side balances better. If it is still lopsided, or all keys are equal, the block waits for max(M/2, size/2) more entries before the next attempt. That makes split work amortised O(1) per insert even with many ties.
 - **Result:** split work fell from 56 to 1.2 entries per insert, and integer weights went from 1162 to 792 ms. This was the largest single gain. Duan is now faster than Dijkstra on the Boost heaps (about 1,400 ms), but still slower than Dijkstra on our custom heap.
 
-### 5. Completion flag instead of erasing from every level (`5dc1c1d`)
+### 5. Completion flag instead of erasing from every level (`52cbd77`)
 
 - **Why the previous version wasted time:** `complete(v)` erased v from every level's D. Each erase reads `locations_[v]` from an 8 MB vertex-indexed array per level, and these random reads made up 21.5% of all last-level cache read misses (callgrind with cache simulation). Most of them were useless, because v usually wasn't in that level's D.
 - **The fix:** a 1-bit `complete_` flag per vertex (125 KB for 10⁶ vertices, so it stays in cache) filters the pulled batch instead.
 - **Result:** 1–4%. The misses overlapped with other memory traffic, so removing them freed less time than their share of misses suggested.
 
-### 6. Both epoch marks in one cache line (`de1b335`)
+### 6. Both epoch marks in one cache line (`920d397`)
 
 - **The change:** FindPivots checks the "in W" and "in this round" marks of every relaxed vertex. They were two separate 8-byte arrays, so each check touched two cache lines. They are now one 16-byte struct per vertex.
 - **Result:** no measurable change (within noise). The marks were not the bottleneck; the random reads of `distances_` and the adjacency lists dominate. The change is kept because it's simpler (one array).
 
-### 7. `BatchQueue` block lists in vectors (`51e6d2a`)
+### 7. `BatchQueue` block lists in vectors (`ad8c2fa`)
 
 - **The change:** D1 was a `std::set` (one node allocated per block) and D0 a `std::deque`. Both are now vectors stored back to front, so taking the front block is `pop_back()`, and their capacity survives across runs. D1 never held more than about 100 blocks at 10⁶ vertices, so shifting the vector on a split insert is cheap.
 - **Result:** allocations per timed run went from 1,278 to 485 (counted with a replaced `operator new`). The remaining 485 come from recycled block vectors growing when a block is refilled with more entries than its last use held, about 6 MB of reallocation, under 1 ms. Speed did not change measurably: allocations were never a significant cost after the warm-up run. The Boost variants still do about 16,000 allocations per run, from the Boost heaps' own nodes in the base case.
 
-### 8. Shorter pivot search, W union via the flag (`5f86f15`)
+### 8. Shorter pivot search, W union via the flag (`9d1d3c3`)
 
 An audit with counters showed two pieces of redundant work:
 
@@ -107,12 +141,12 @@ An audit with counters showed two pieces of redundant work:
 - **The W union** stamped every vertex of the call's U to deduplicate, and on every level. That was 1.1 M (random) and 2.1 M (grid) random writes per run. The completion flag from step 5 answers the same question.
 - **Result:** no measurable change. Both touched data the Bellman-Ford rounds had just loaded, so it was still in cache. The lesson: what costs time here is *cold* cache misses, not instruction or edge counts.
 
-### 9. Per-vertex state in one 32-byte record (`6793d2f`)
+### 9. Per-vertex state in one 32-byte record (`4f3b2f0`)
 
 - **The change:** distance, predecessor and the two epoch marks were separate arrays, so a relaxation in the Bellman-Ford rounds touched two to three cache lines per vertex. They are now one 32-byte record, and the results are copied out when the run ends.
 - **Result:** no measurable change. Most of these lines were already fetched together, and the cold misses are on the vertex itself, which needs one miss either way.
 
-### 10. CSR adjacency (`1f19246`)
+### 10. CSR adjacency (`1cd1221`)
 
 - **Evidence:** callgrind with cache simulation (12 MB last-level cache, one run at 10⁶ vertices) compared both algorithms:
 
