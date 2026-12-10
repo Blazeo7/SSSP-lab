@@ -1,0 +1,4 @@
+family,n,m,levels,dijkstra_custom_ms,dijkstra_binary_ms,dijkstra_fibonacci_ms,duan_custom_ms,duan_binary_ms,duan_fibonacci_ms
+random_int,10000000,40000000,3,6548.56,14282.80,13888.17,6695.65,6589.50,6710.17
+random_float,10000000,40000000,3,7691.27,24882.55,18737.43,6997.28,6669.24,6742.45
+grid,10000000,39987350,3,2137.49,2306.92,2999.67,2585.43,2528.06,2622.54
