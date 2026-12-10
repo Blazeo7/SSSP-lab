@@ -30,9 +30,7 @@ ctest --test-dir build                                                      # al
 ./build/backend/shortest_path_backend --port 8080                           # REST API at http://127.0.0.1:8080/api
 ```
 
-- `FetchContent` fetches GoogleTest, cpp-httplib (HTTP server) and nlohmann/json on the first configure.
 - **Boost.Heap (header-only) must be installed on the system.** CMake has no `find_package` for it.
-- Everything in `backend/src` except `main.cpp` compiles into the static library `sp_core`. Both `shortest_path_backend` and `backend_tests` link against it.
 - Sources, headers and tests (`backend/tests/**/*.cpp`) are collected with `GLOB_RECURSE CONFIGURE_DEPENDS`, so new files are picked up automatically.
 - Use a Release build for benchmark numbers.
 - The backend is Linux only (CPU pinning uses `sched_getaffinity`, `pthread_setaffinity_np` and `/sys` topology).
@@ -49,15 +47,6 @@ ctest --test-dir build                                                      # al
 
 Benchmarks through the REST API can silently hit a stale backend process; for numbers that go into this file, use the script.
 
-## Frontend
-
-`frontend/` is a static UI: plain ES modules with no build step and no npm (Node isn't installed). The graph is drawn with Cytoscape.js, vendored in `frontend/vendor/`; the benchmark chart is hand-built SVG. Serve it with `python3 -m http.server 5173 -d frontend`. It talks to the API at `http://127.0.0.1:8080/api` by default. See `frontend/README.md` for the module map.
-
-- **Look**: dark black/red theme by default, with a light theme switch. All colours are CSS variables, and the Cytoscape stylesheet is built from them. The UI is terse and icon-led; keep explanatory text out of it.
-- **Catalog-driven**: algorithms, queues and generator families come from the backend catalog. Icons and short labels live in `ALGORITHM_META` / `QUEUE_META` in `frontend/js/visualizer.js`. Planned but missing entries (`PLANNED_*`) and catalog algorithms with `traceable: false` show as disabled "soon" tiles in Visualize. A new algorithm also needs a trace replay: `frontend/js/trace.js` (Dijkstra) and `frontend/js/duan-trace.js` (Duan's call stack) turn steps into the state the canvas and HUD draw.
-- **Debugging**: `?debug` in the URL exposes the controllers as `window.sp`.
-- Benchmarks send one request per sweep point, so the UI can show progress and stop a run.
-
 ## Architecture
 
 See `backend/architecture.md` for the layer diagram (mermaid), the endpoints and the reasoning behind the design. Includes are rooted at `backend/include`.
@@ -69,8 +58,6 @@ The layers are `api/` → `application/` → `domain/`. A layer never includes f
   - Error handling: controllers only throw. `ValidationError` becomes 400 with a field path; other exceptions become 400 or 500 in `ApiServer`. No other middleware exists, and none is planned.
 - **application/**:
   - `AlgorithmFactory`: `create()` returns an instance with `NullCommandSink` for benchmarks; `createTraced()` returns one with a `VectorCommandSink<Command>` for simulations and sets the `Trace` variant to that algorithm's command vector.
-  - `AlgorithmCatalog`: the registry of string ids and supported algorithm/queue combinations.
-  - `GraphGenerator`: random/grid/complete graphs, deterministic by seed.
   - `SimulationService` and `BenchmarkService`. Benchmarks are serialized with a mutex so that concurrent requests do not distort timings.
   - Benchmark repetitions run in parallel. `splitIterations` gives each worker a contiguous range of repetitions. Each worker is pinned to its own physical core (`CpuTopology`; the core of CPU 0 is left free) and has its own instance over a shared `std::shared_ptr<const Graph>`. Workers write times into the shared array at their iteration indices. The optional `threads` request field sets the worker count: the default 1 is sequential and 0 means all cores. Parallel runs inflate timings unevenly (shared L3 and memory bandwidth), so they are only for previews.
 - **domain/**: `Graph`, algorithms, priority queues, command events. No I/O.
@@ -87,7 +74,7 @@ Key design points that span several files:
   - Dijkstra requires `Q::Value == QueueEntry`. `BatchQueue` is not a `PriorityQueue`; it has its own interface (insert, batchPrepend, pull).
   - `QueueEntryCompare` uses `>` so that Boost's max-heaps act as min-heaps.
   - Queue wrappers keep their template definitions in `.tpp` files, which the `.hpp` includes at the bottom.
-- **Command sinks.** Dijkstra emits `DijkstraCommand` events (`SourceInitialized`, `VertexExtracted`, `EdgeExamined`, `EdgeRelaxed`/`EdgeNotRelaxed`, `VertexSettled`, `AlgorithmFinished`). `SteppedDuan` emits `DuanCommand` events (`AlgorithmStarted`, `CallStarted`/`CallFinished`, `PivotRound`, `EdgeRelaxed`, `PivotsChosen`, `QueueInserted`/`QueuePrepended`/`QueuePulled`, `VertexExtracted`, `VerticesCompleted`, `AlgorithmFinished`; level 0 is the base case). `VectorCommandSink<Command>` appends to a vector that the caller owns, and that vector must outlive the algorithm. `NullCommandSink` has `enabled = false`, which `if constexpr` compiles away. `Trace` (`domain/commands/Trace.hpp`) is a variant of the command vectors.
+- **Command sinks.** `VectorCommandSink<Command>` appends to a vector that the caller owns, and that vector must outlive the algorithm. `NullCommandSink` has `enabled = false`, which `if constexpr` compiles away. `Trace` (`domain/commands/Trace.hpp`) is a variant of the command vectors.
 - **Two ways to execute:**
   - `step()`/`run()` drive a fine-grained state machine (`DijkstraPhase`). The simulation uses this path.
   - `runFast()` resets state and runs a tight loop. Benchmarks use this path: each worker does one untimed warm-up run, then waits on a start latch, then runs its timed repetitions.
