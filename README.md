@@ -59,3 +59,12 @@ The benchmark parameters can be saved to a file and imported again, so a run can
 
 - [backend/architecture.md](backend/architecture.md): layers, endpoints, design
 - [frontend/README.md](frontend/README.md): UI controls and module map
+
+## License
+
+[MIT](LICENSE). Third-party code keeps its own license:
+[Boost.Heap](https://www.boost.org/LICENSE_1_0.txt) (BSL-1.0),
+[cpp-httplib](https://github.com/yhirose/cpp-httplib) (MIT),
+[nlohmann/json](https://github.com/nlohmann/json) (MIT),
+[GoogleTest](https://github.com/google/googletest) (BSD-3-Clause, tests only),
+[Cytoscape.js](https://github.com/cytoscape/cytoscape.js) (MIT, in `frontend/vendor/`).
